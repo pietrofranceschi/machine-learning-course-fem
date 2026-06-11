@@ -18,8 +18,7 @@ source("R/course_utils.R")
 The **gradient** at any point on the cost surface is an arrow pointing in the direction of steepest ascent.
 To minimise the cost, we move in the **opposite** direction.
 
-The arrows below are drawn at a fixed set of pre-computed points covering flat, steep, and near-minimum regions.
-Hover an arrow to read the gradient magnitude.
+The arrows are drawn at a regular grid of points. Their length is proportional to the gradient magnitude.
 
 ```{r}
 mse_at <- function(intercept, slope) {
@@ -32,42 +31,39 @@ grad_at <- function(intercept, slope) {
   list(da = 2 * mean(res), db = 2 * mean(course_data$x * res))
 }
 
-n_grid     <- 60
-slopes     <- seq(-1.5,  1.5, length.out = n_grid)
-intercepts <- seq(-0.5,  2.5, length.out = n_grid)
-z_mat      <- outer(intercepts, slopes, Vectorize(mse_at))
+# Background heatmap
+heatmap_df <- expand.grid(
+  slope     = seq(-1.5, 1.5, length.out = 80),
+  intercept = seq(-0.5, 2.5, length.out = 80)
+) |>
+  as_tibble() |>
+  mutate(mse = map2_dbl(intercept, slope, mse_at))
 
+# Arrow grid
+scale <- 0.12
 arrow_pts <- expand.grid(
-  intercept = seq(0, 2, by = 0.5),
-  slope     = seq(-1, 1, by = 0.5)
+  intercept = seq(0, 2, by = 0.4),
+  slope     = seq(-1.2, 1.2, by = 0.4)
 ) |>
   as_tibble() |>
   mutate(
     g     = map2(intercept, slope, grad_at),
     da    = map_dbl(g, "da"),
     db    = map_dbl(g, "db"),
-    mag   = sqrt(da^2 + db^2),
-    a_end = intercept - 0.08 * da,
-    b_end = slope     - 0.08 * db
+    a_end = intercept - scale * da,
+    b_end = slope     - scale * db
   )
 
-plot_ly(
-  x = slopes, y = intercepts, z = z_mat,
-  type = "heatmap", colorscale = "Viridis",
-  showscale = TRUE
-) |>
-  add_segments(
-    data      = arrow_pts,
-    x         = ~slope,     xend = ~b_end,
-    y         = ~intercept, yend = ~a_end,
-    line      = list(color = "white", width = 2),
-    text      = ~paste0("∇MSE magnitude = ", round(mag, 3)),
-    hoverinfo = "text",
-    showlegend = FALSE
-  ) |>
-  layout(
-    title = "Gradient arrows on the MSE surface (arrows point towards steepest ascent)",
-    xaxis = list(title = "Slope (b)"),
-    yaxis = list(title = "Intercept (a)")
-  )
+ggplot() +
+  geom_tile(data = heatmap_df,
+            aes(x = slope, y = intercept, fill = mse)) +
+  scale_fill_viridis_c(name = "MSE") +
+  geom_segment(data = arrow_pts,
+               aes(x = slope, y = intercept, xend = b_end, yend = a_end),
+               colour = "white", linewidth = 0.5,
+               arrow = arrow(length = unit(0.15, "cm"), type = "closed")) +
+  theme_course() +
+  labs(title = "Gradient arrows on the MSE surface",
+       subtitle = "Arrows point towards steepest ascent; descent moves opposite",
+       x = "Slope (b)", y = "Intercept (a)")
 ```
