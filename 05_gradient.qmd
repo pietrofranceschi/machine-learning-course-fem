@@ -15,10 +15,11 @@ execute:
 source("R/course_utils.R")
 ```
 
-The **gradient** at any point on the cost surface is an arrow pointing in the direction of steepest ascent.
-To minimise the cost, we move in the **opposite** direction.
+The **gradient** points in the direction of steepest ascent.
+Moving in the **opposite** direction — the negative gradient — reduces the cost.
 
-The arrows are drawn at a regular grid of points. Their length is proportional to the gradient magnitude.
+The arrows below show the negative gradient (descent direction) at a few selected points,
+near and far from the minimum. The star marks the optimum.
 
 ```{r}
 mse_at <- function(intercept, slope) {
@@ -39,21 +40,27 @@ heatmap_df <- expand.grid(
   as_tibble() |>
   mutate(mse = map2_dbl(intercept, slope, mse_at))
 
-# Arrow grid — keep base points well inside the tile boundaries
-arrow_len <- 0.2   # fixed arrow length in data units (direction only)
-arrow_pts <- expand.grid(
-  intercept = seq(0.25, 2.0, by = 0.75),
-  slope     = seq(-1.0, 1.0, by = 0.5)
+# OLS minimum = true optimum of the MSE surface
+fit_opt <- lm(y ~ x, data = course_data)
+opt_b   <- coef(fit_opt)[["x"]]
+opt_a   <- coef(fit_opt)[["(Intercept)"]]
+minimum <- tibble(slope = opt_b, intercept = opt_a)
+
+# Hand-placed points: a few near the minimum, a few far away
+arrow_pts <- tibble(
+  intercept = c(opt_a - 0.30, opt_a + 0.30, opt_a - 0.20, opt_a + 0.20,
+                2.1,   2.0,   0.1,   0.2),
+  slope     = c(opt_b - 0.25, opt_b - 0.20, opt_b + 0.25, opt_b + 0.20,
+                -1.1,  1.0,  -1.0,   1.1),
+  region    = c(rep("Near minimum", 4), rep("Far from minimum", 4))
 ) |>
-  as_tibble() |>
   mutate(
-    g    = map2(intercept, slope, grad_at),
-    da   = map_dbl(g, "da"),
-    db   = map_dbl(g, "db"),
-    norm = sqrt(da^2 + db^2),
-    # normalise to fixed length so arrows never escape the plot
-    a_end = intercept - arrow_len * da / norm,
-    b_end = slope     - arrow_len * db / norm
+    g     = map2(intercept, slope, grad_at),
+    da    = map_dbl(g, "da"),
+    db    = map_dbl(g, "db"),
+    norm  = sqrt(da^2 + db^2),
+    a_end = intercept - 0.22 * da / norm,
+    b_end = slope     - 0.22 * db / norm
   )
 
 ggplot() +
@@ -61,15 +68,22 @@ ggplot() +
             aes(x = slope, y = intercept, fill = mse)) +
   scale_fill_viridis_c(name = "MSE") +
   geom_segment(data = arrow_pts,
-               aes(x = slope, y = intercept, xend = b_end, yend = a_end),
-               colour = "white", linewidth = 0.6,
-               arrow = arrow(length = unit(0.2, "cm"), type = "closed")) +
+               aes(x = slope, y = intercept, xend = b_end, yend = a_end,
+                   colour = region),
+               linewidth = 0.8,
+               arrow = arrow(length = unit(0.25, "cm"), type = "closed")) +
   geom_point(data = arrow_pts,
+             aes(x = slope, y = intercept, colour = region),
+             shape = 21, fill = "white", size = 3.5, stroke = 1.5) +
+  geom_point(data = minimum,
              aes(x = slope, y = intercept),
-             colour = "white", fill = COL_ERROR, shape = 21, size = 3, stroke = 1.2) +
+             shape = 8, colour = COL_ERROR, size = 5, stroke = 2) +
+  scale_colour_manual(values = c("Near minimum" = "white",
+                                 "Far from minimum" = COL_ERROR),
+                      name = NULL) +
   coord_cartesian(xlim = c(-1.5, 1.5), ylim = c(-0.5, 2.5), expand = FALSE) +
   theme_course() +
-  labs(title = "Gradient arrows on the MSE surface",
-       subtitle = "All arrows same length — direction shows where steepest ascent points",
+  labs(title = "Steepest descent direction on the MSE surface",
+       subtitle = "Arrows point towards the minimum — star marks the optimum",
        x = "Slope (b)", y = "Intercept (a)")
 ```
