@@ -25,9 +25,17 @@ run_gd <- function(lr = 0.05, n_iter = 80, start_a = 1.5, start_b = -1.0) {
   a <- start_a; b <- start_b
   history <- vector("list", n_iter)
   for (i in seq_len(n_iter)) {
-    res         <- a + b * course_data$x - course_data$y
-    a           <- a - lr * 2 * mean(res)
-    b           <- b - lr * 2 * mean(course_data$x * res)
+    # residuals: how far each prediction is from the observation
+    residuals <- a + b * course_data$x - course_data$y
+
+    # gradient of MSE w.r.t. each parameter (average over all observations)
+    grad_a <- 2 * mean(residuals)
+    grad_b <- 2 * mean(course_data$x * residuals)
+
+    # update: move one step in the negative gradient direction
+    a <- a - lr * grad_a
+    b <- b - lr * grad_b
+
     history[[i]] <- tibble(iter = i, a = a, b = b)
   }
   bind_rows(history)
@@ -38,11 +46,20 @@ run_sgd <- function(lr = 0.05, n_iter = 80, start_a = 1.5, start_b = -1.0) {
   history <- vector("list", n_iter)
   set.seed(7)
   for (i in seq_len(n_iter)) {
-    idx          <- sample(nrow(course_data), 1)
-    xi           <- course_data$x[idx]; yi <- course_data$y[idx]
-    res          <- a + b * xi - yi
-    a            <- a - lr * 2 * res
-    b            <- b - lr * 2 * xi * res
+    # pick one observation at random
+    idx <- sample(nrow(course_data), 1)
+    xi  <- course_data$x[idx]
+    yi  <- course_data$y[idx]
+
+    # gradient estimated from that single observation only
+    residual <- a + b * xi - yi
+    grad_a   <- 2 * residual
+    grad_b   <- 2 * xi * residual
+
+    # update: same rule as GD, but gradient is noisy (one point, not the mean)
+    a <- a - lr * grad_a
+    b <- b - lr * grad_b
+
     history[[i]] <- tibble(iter = i, a = a, b = b)
   }
   bind_rows(history)
