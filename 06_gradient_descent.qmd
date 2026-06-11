@@ -1,0 +1,96 @@
+---
+title: "06 — Gradient Descent"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+**Gradient descent** iteratively updates the parameters by subtracting a small fraction (the *learning rate*) of the gradient.
+Press **Play** to watch the fitted line home in on the optimum.
+
+The second plot shows both the gradient descent (GD) and stochastic gradient descent (SGD) paths on the cost surface.
+
+```{r}
+run_gd <- function(lr = 0.05, n_iter = 80, start_a = 1.5, start_b = -1.0) {
+  a <- start_a; b <- start_b
+  map_dfr(seq_len(n_iter), function(i) {
+    res <<- a + b * course_data$x - course_data$y
+    a   <<- a - lr * 2 * mean(res)
+    b   <<- b - lr * 2 * mean(course_data$x * res)
+    tibble(iter = i, a = a, b = b)
+  })
+}
+
+run_sgd <- function(lr = 0.05, n_iter = 80, start_a = 1.5, start_b = -1.0) {
+  a <- start_a; b <- start_b
+  set.seed(7)
+  map_dfr(seq_len(n_iter), function(i) {
+    idx <- sample(nrow(course_data), 1)
+    xi  <- course_data$x[idx]; yi <- course_data$y[idx]
+    res <- a + b * xi - yi
+    a   <<- a - lr * 2 * res
+    b   <<- b - lr * 2 * xi * res
+    tibble(iter = i, a = a, b = b)
+  })
+}
+
+gd  <- run_gd()
+sgd <- run_sgd()
+
+# Animated line fit (GD)
+x_seq      <- seq(0, 2 * pi, length.out = 200)
+fit_frames <- map_dfr(seq_len(nrow(gd)), function(i) {
+  tibble(x = x_seq, y = gd$a[i] + gd$b[i] * x_seq, frame = i)
+})
+
+p_fit <- ggplot() +
+  geom_point(data = course_data, aes(x = x, y = y),
+             colour = COL_DATA, size = 2) +
+  geom_line(data = fit_frames, aes(x = x, y = y, frame = frame),
+            colour = COL_FIT, linewidth = 1) +
+  theme_course() +
+  labs(title = "Gradient descent — line converging to optimum", x = "x", y = "y")
+
+ggplotly(p_fit) |>
+  animation_opts(frame = 80, redraw = FALSE) |>
+  animation_slider(currentvalue = list(prefix = "Iteration "))
+```
+
+```{r}
+# Descent paths on the MSE heatmap
+mse_at <- function(intercept, slope) {
+  mean((course_data$y - intercept - slope * course_data$x)^2)
+}
+
+n_grid <- 60
+sl_g   <- seq(-1.5, 1.5, length.out = n_grid)
+in_g   <- seq(-0.5, 2.5, length.out = n_grid)
+z_mat  <- outer(in_g, sl_g, Vectorize(mse_at))
+
+plot_ly(x = ~sl_g, y = ~in_g, z = ~z_mat,
+        type = "heatmap", colorscale = "Viridis",
+        showscale = FALSE, name = "MSE") |>
+  add_trace(data = gd,  x = ~b, y = ~a,
+            type = "scatter", mode = "lines+markers",
+            line   = list(color = COL_FIT,   width = 2),
+            marker = list(color = "white",   size  = 4),
+            name = "GD") |>
+  add_trace(data = sgd, x = ~b, y = ~a,
+            type = "scatter", mode = "lines+markers",
+            line   = list(color = COL_ERROR, width = 2, dash = "dot"),
+            marker = list(color = "white",   size  = 4),
+            name = "SGD") |>
+  layout(title = "GD vs SGD paths on the cost surface",
+         xaxis = list(title = "Slope (b)"),
+         yaxis = list(title = "Intercept (a)"))
+```

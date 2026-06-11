@@ -1,0 +1,47 @@
+---
+title: "01 — The Data and the Challenge"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+We observe 50 measurements from an unknown process. Each observation carries noise.
+Our goal: find a model that captures the underlying pattern — without knowing what that pattern is.
+
+The green curve is the **true signal** (what generated the data). In a real problem, we never see this.
+
+```{r}
+truth_df <- tibble(
+  x = seq(0, 2 * pi, length.out = 300),
+  y = true_signal(x)
+)
+
+p <- ggplot() +
+  geom_line(
+    data = truth_df,
+    aes(x = x, y = y, colour = "True signal"),
+    linewidth = 1
+  ) +
+  geom_point(
+    data = course_data,
+    aes(x = x, y = y, colour = "Observations"),
+    size = 2
+  ) +
+  scale_colour_manual(
+    values = c("True signal" = COL_TRUTH, "Observations" = COL_DATA)
+  ) +
+  theme_course() +
+  labs(x = "x", y = "y", title = "50 noisy observations from a sinusoidal process")
+
+ggplotly(p)
+```

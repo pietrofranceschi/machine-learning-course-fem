@@ -1,0 +1,71 @@
+---
+title: "04 — Grid Search"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+**Grid search** evaluates the cost function on a regular grid of parameter values.
+Each dot is one candidate (a, b) pair. Hover over a dot to see its MSE.
+The red star marks the grid point with the lowest MSE.
+
+```{r}
+mse_at <- function(intercept, slope) {
+  y_hat <- intercept + slope * course_data$x
+  mean((course_data$y - y_hat)^2)
+}
+
+n_grid     <- 25
+slopes     <- seq(-1.5,  1.5, length.out = n_grid)
+intercepts <- seq(-0.5,  2.5, length.out = n_grid)
+
+grid_df <- expand.grid(intercept = intercepts, slope = slopes) |>
+  as_tibble() |>
+  mutate(mse = map2_dbl(intercept, slope, mse_at))
+
+best  <- grid_df |> slice_min(mse, n = 1)
+z_mat <- matrix(grid_df$mse, nrow = n_grid, ncol = n_grid)
+
+plot_ly(
+  x = ~slopes, y = ~intercepts, z = ~z_mat,
+  type = "heatmap", colorscale = "Viridis",
+  showscale = TRUE, name = "MSE"
+) |>
+  add_trace(
+    data = grid_df,
+    x = ~slope, y = ~intercept,
+    type = "scatter", mode = "markers",
+    marker = list(color = "white", size = 4, opacity = 0.6),
+    text  = ~paste0("a=", round(intercept, 2),
+                    "  b=", round(slope, 2),
+                    "  MSE=", round(mse, 3)),
+    hoverinfo = "text",
+    name = "Grid points"
+  ) |>
+  add_trace(
+    data = best,
+    x = ~slope, y = ~intercept,
+    type = "scatter", mode = "markers",
+    marker = list(color = "red", size = 12, symbol = "star"),
+    text  = ~paste0("Best  a=", round(intercept, 2),
+                    "  b=", round(slope, 2),
+                    "  MSE=", round(mse, 3)),
+    hoverinfo = "text",
+    name = "Best grid point"
+  ) |>
+  layout(
+    title = "Grid search on the MSE landscape",
+    xaxis = list(title = "Slope (b)"),
+    yaxis = list(title = "Intercept (a)")
+  )
+```

@@ -1,0 +1,57 @@
+---
+title: "12 — What If We Have Too Few Samples?"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+With very few observations, even a moderate-degree polynomial can wildly overfit.
+Press **Play** to step through sample sizes n = 5, 10, 20, 50.
+The dashed green curve is the true signal.
+
+```{r}
+ns     <- c(5, 10, 20, 50)
+degree <- 5
+x_seq  <- seq(0, 2 * pi, length.out = 300)
+truth  <- tibble(x = x_seq, y = true_signal(x_seq))
+
+fit_frames <- map_dfr(ns, function(n) {
+  set.seed(n)
+  sub <- course_data[sample(nrow(course_data), min(n, nrow(course_data))), ]
+  m   <- lm(y ~ poly(x, degree, raw = TRUE), data = sub)
+  tibble(x = x_seq, y = predict(m, newdata = tibble(x = x_seq)),
+         frame = as.character(n))
+})
+
+data_frames <- map_dfr(ns, function(n) {
+  set.seed(n)
+  course_data[sample(nrow(course_data), min(n, nrow(course_data))), ] |>
+    mutate(frame = as.character(n))
+})
+
+p <- ggplot() +
+  geom_line(data = truth, aes(x = x, y = y),
+            colour = COL_TRUTH, linewidth = 1, linetype = "dashed") +
+  geom_line(data = fit_frames, aes(x = x, y = y, frame = frame),
+            colour = COL_FIT, linewidth = 1) +
+  geom_point(data = data_frames, aes(x = x, y = y, frame = frame),
+             colour = COL_DATA, size = 3) +
+  coord_cartesian(ylim = c(-3, 3)) +
+  theme_course() +
+  labs(title = paste0("Degree-", degree, " polynomial fit by sample size"),
+       x = "x", y = "y")
+
+ggplotly(p) |>
+  animation_opts(frame = 600, redraw = TRUE) |>
+  animation_slider(currentvalue = list(prefix = "n = "))
+```

@@ -1,0 +1,78 @@
+---
+title: "05 — The Gradient"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+The **gradient** at any point on the cost surface is an arrow pointing in the direction of steepest ascent.
+To minimise the cost, we move in the **opposite** direction.
+
+The arrows below are drawn at a fixed set of pre-computed points covering flat, steep, and near-minimum regions.
+Hover an arrow to read the gradient magnitude.
+
+```{r}
+mse_at <- function(intercept, slope) {
+  y_hat <- intercept + slope * course_data$x
+  mean((course_data$y - y_hat)^2)
+}
+
+grad_at <- function(intercept, slope) {
+  res <- intercept + slope * course_data$x - course_data$y
+  list(da = 2 * mean(res), db = 2 * mean(course_data$x * res))
+}
+
+n_grid     <- 60
+slopes     <- seq(-1.5,  1.5, length.out = n_grid)
+intercepts <- seq(-0.5,  2.5, length.out = n_grid)
+z_mat      <- outer(intercepts, slopes, Vectorize(mse_at))
+
+arrow_pts <- expand.grid(
+  intercept = seq(0, 2, by = 0.5),
+  slope     = seq(-1, 1, by = 0.5)
+) |>
+  as_tibble() |>
+  mutate(
+    g     = map2(intercept, slope, grad_at),
+    da    = map_dbl(g, "da"),
+    db    = map_dbl(g, "db"),
+    mag   = sqrt(da^2 + db^2),
+    a_end = intercept - 0.08 * da,
+    b_end = slope     - 0.08 * db
+  )
+
+fig <- plot_ly(
+  x = ~slopes, y = ~intercepts, z = ~z_mat,
+  type = "heatmap", colorscale = "Viridis",
+  showscale = TRUE, name = "MSE"
+)
+
+for (i in seq_len(nrow(arrow_pts))) {
+  row <- arrow_pts[i, ]
+  fig <- fig |> add_trace(
+    x = c(row$slope, row$b_end),
+    y = c(row$intercept, row$a_end),
+    type = "scatter", mode = "lines",
+    line = list(color = "white", width = 2),
+    text = paste0("∇MSE magnitude = ", round(row$mag, 3)),
+    hoverinfo = "text",
+    showlegend = FALSE
+  )
+}
+
+fig |> layout(
+  title = "Gradient arrows on the MSE surface (arrows point towards steepest ascent)",
+  xaxis = list(title = "Slope (b)"),
+  yaxis = list(title = "Intercept (a)")
+)
+```

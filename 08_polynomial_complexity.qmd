@@ -1,0 +1,70 @@
+---
+title: "08 — Polynomial Complexity"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+Increasing the **degree** of the polynomial lets us fit more complex shapes.
+Use the buttons to see how each degree fits the sinusoidal data.
+
+```{r}
+degrees <- c(1, 3, 5, 9, 15)
+x_seq   <- seq(0, 2 * pi, length.out = 300)
+
+fits <- map(degrees, function(d) {
+  m <- lm(y ~ poly(x, d, raw = TRUE), data = course_data)
+  tibble(x = x_seq, y = predict(m, newdata = tibble(x = x_seq)), degree = d)
+}) |> bind_rows()
+
+fig <- plot_ly()
+
+fig <- add_trace(fig,
+  data = course_data, x = ~x, y = ~y,
+  type = "scatter", mode = "markers",
+  marker = list(color = COL_DATA, size = 5),
+  name = "Observations"
+)
+
+for (i in seq_along(degrees)) {
+  dat <- fits |> filter(degree == degrees[i])
+  fig <- add_trace(fig,
+    data = dat, x = ~x, y = ~y,
+    type = "scatter", mode = "lines",
+    line = list(color = COL_FIT, width = 2),
+    name = paste0("Degree ", degrees[i]),
+    visible = (i == 1)
+  )
+}
+
+buttons <- map(seq_along(degrees), function(i) {
+  vis <- c(TRUE, rep(FALSE, length(degrees)))
+  vis[i + 1] <- TRUE
+  list(
+    label  = paste0("Degree ", degrees[i]),
+    method = "update",
+    args   = list(list(visible = as.list(vis)))
+  )
+})
+
+fig |> layout(
+  title = "How polynomial degree changes the fit",
+  xaxis = list(title = "x"),
+  yaxis = list(title = "y"),
+  updatemenus = list(list(
+    type = "buttons", direction = "right",
+    x = 0.5, xanchor = "center", y = 1.12,
+    buttons = buttons
+  ))
+)
+```

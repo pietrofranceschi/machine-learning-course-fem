@@ -1,0 +1,95 @@
+---
+title: "11 — Different Objectives, Different Losses"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+The cost function encodes **what we care about**. Three common cases:
+
+1. **Regression** → mean squared error (MSE)
+2. **Binary classification** → log-loss (binary cross-entropy)
+3. **Multiclass classification** → cross-entropy
+
+Each panel shows how individual observations contribute to the total loss.
+Hover a point to see its contribution.
+
+```{r}
+# Panel 1: MSE
+reg_df <- course_data |>
+  mutate(
+    y_hat = predict(lm(y ~ x, data = course_data)),
+    loss  = (y - y_hat)^2,
+    text  = paste0("MSE contribution: ", round(loss, 3))
+  )
+
+p_mse <- ggplot(reg_df, aes(x = x, y = y, text = text)) +
+  geom_segment(aes(xend = x, yend = y_hat), colour = COL_ERROR, alpha = 0.5) +
+  geom_line(aes(y = y_hat), colour = COL_FIT, linewidth = 1) +
+  geom_point(colour = COL_DATA, size = 2.5) +
+  theme_course() +
+  labs(title = "Regression: MSE", x = "x", y = "y")
+
+# Panel 2: Binary log-loss
+set.seed(5)
+bin_df <- tibble(
+  x   = runif(60, 0, 1),
+  lab = as.integer(x + rnorm(60, 0, 0.3) > 0.5)
+) |>
+  mutate(
+    p_hat = plogis(4 * x - 2),
+    loss  = -(lab * log(p_hat + 1e-8) + (1 - lab) * log(1 - p_hat + 1e-8)),
+    text  = paste0("Log-loss: ", round(loss, 3))
+  )
+
+p_logloss <- ggplot(bin_df, aes(x = x, y = p_hat, text = text)) +
+  geom_line(colour = COL_FIT, linewidth = 1) +
+  geom_point(aes(y = lab, colour = factor(lab)), size = 2.5, show.legend = FALSE) +
+  scale_colour_manual(values = c("0" = COL_DATA, "1" = COL_TRUTH)) +
+  theme_course() +
+  labs(title = "Binary classification: log-loss", x = "x", y = "P(class = 1)")
+
+# Panel 3: Cross-entropy (3 classes)
+set.seed(8)
+mc_df <- tibble(
+  x     = runif(60, 0, 1),
+  class = sample(0:2, 60, replace = TRUE)
+) |>
+  mutate(
+    p0   = pmax(pmin(0.8 - 0.5 * x + rnorm(n(), 0, 0.1), 0.98), 0.02),
+    p1   = pmax(pmin(0.5 * x       + rnorm(n(), 0, 0.1), 0.98), 0.02),
+    p2   = pmax(1 - p0 - p1, 0.02),
+    loss = case_when(
+      class == 0 ~ -log(p0),
+      class == 1 ~ -log(p1),
+      TRUE       ~ -log(p2)
+    ),
+    text = paste0("CE loss: ", round(loss, 3))
+  )
+
+p_ce <- ggplot(mc_df, aes(x = x, y = loss, colour = factor(class), text = text)) +
+  geom_point(size = 2.5) +
+  scale_colour_manual(
+    values = c("0" = COL_DATA, "1" = COL_FIT, "2" = COL_TRUTH),
+    name   = "Class"
+  ) +
+  theme_course() +
+  labs(title = "Multiclass: cross-entropy per point", x = "x", y = "Loss")
+
+subplot(
+  ggplotly(p_mse,     tooltip = "text"),
+  ggplotly(p_logloss, tooltip = "text"),
+  ggplotly(p_ce,      tooltip = "text"),
+  nrows = 1, shareY = FALSE, titleX = TRUE
+)
+```

@@ -1,0 +1,75 @@
+---
+title: "10 — Double Cross-Validation"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+**Single CV**: pick the best degree using cross-validation, then report that CV error.
+Problem: the degree was chosen to minimise that same error — the reported performance is **optimistic**.
+
+**Double CV** (nested CV): an **outer** loop estimates true generalisation error on unseen data;
+an **inner** loop selects the best degree using only the outer-training data.
+
+The chart shows 20 random 80/20 splits. The double-CV estimate is consistently higher — and more honest.
+
+```{r}
+set.seed(42)
+n_reps  <- 20
+degrees <- 1:10
+
+results <- map_dfr(seq_len(n_reps), function(r) {
+  idx         <- sample(nrow(course_data), floor(0.8 * nrow(course_data)))
+  outer_train <- course_data[idx,  ]
+  outer_val   <- course_data[-idx, ]
+
+  # Inner CV on outer_train to select degree
+  folds  <- sample(rep(1:5, length.out = nrow(outer_train)))
+  cv_mse <- map_dbl(degrees, function(d) {
+    mean(map_dbl(1:5, function(k) {
+      tr <- outer_train[folds != k, ]
+      vl <- outer_train[folds == k, ]
+      m  <- lm(y ~ poly(x, d, raw = TRUE), data = tr)
+      mean((vl$y - predict(m, newdata = vl))^2)
+    }))
+  })
+
+  best_d   <- degrees[which.min(cv_mse)]
+  m_best   <- lm(y ~ poly(x, best_d, raw = TRUE), data = outer_train)
+
+  tibble(
+    rep    = r,
+    single = min(cv_mse),
+    double = mean((outer_val$y - predict(m_best, newdata = outer_val))^2)
+  )
+})
+
+results_long <- results |>
+  pivot_longer(c(single, double), names_to = "method", values_to = "mse") |>
+  mutate(method = if_else(method == "single",
+                          "Single CV (optimistic)",
+                          "Double CV (honest)"))
+
+p <- ggplot(results_long, aes(x = rep, y = mse, colour = method)) +
+  geom_line(linewidth = 0.8, alpha = 0.8) +
+  geom_point(size = 2.5) +
+  scale_colour_manual(values = c(
+    "Single CV (optimistic)" = COL_FIT,
+    "Double CV (honest)"     = COL_DATA
+  )) +
+  theme_course() +
+  labs(title = "Single CV vs double CV across 20 random splits",
+       x = "Repetition", y = "MSE estimate")
+
+ggplotly(p)
+```

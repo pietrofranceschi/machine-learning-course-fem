@@ -1,0 +1,49 @@
+---
+title: "02 — The Best Straight Line"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+The simplest model: a straight line. We find the line that **minimises the sum of squared residuals** — the vertical distances between the line and each observation.
+
+Toggle the **Residuals** trace in the legend to show or hide the error segments.
+
+```{r}
+fit    <- lm(y ~ x, data = course_data)
+fit_df <- course_data |>
+  mutate(y_hat = predict(fit))
+
+p <- ggplot(fit_df, aes(x = x)) +
+  geom_segment(
+    aes(xend = x, y = y, yend = y_hat, colour = "Residuals"),
+    alpha = 0.6, linewidth = 0.5
+  ) +
+  geom_line(
+    aes(y = y_hat, colour = "Fitted line"),
+    linewidth = 1
+  ) +
+  geom_point(
+    aes(y = y, colour = "Observations"),
+    size = 2
+  ) +
+  scale_colour_manual(values = c(
+    "Observations" = COL_DATA,
+    "Fitted line"  = COL_FIT,
+    "Residuals"    = COL_ERROR
+  )) +
+  theme_course() +
+  labs(x = "x", y = "y", title = "Ordinary least squares linear fit")
+
+ggplotly(p)
+```

@@ -1,0 +1,63 @@
+---
+title: "13 — What If We Have No Samples At All?"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+When labelled data is scarce or absent, **pretrained models** offer an alternative.
+A pretrained model has already learned general patterns from large datasets.
+We can use it as-is (zero-shot), adapt it with a little labelled data (few-shot),
+or retrain the final layers (fine-tuning).
+
+```{r}
+plot_ly() |>
+  layout(
+    title = "From pretrained model to your task",
+    xaxis = list(range = c(0, 10), showgrid = FALSE, zeroline = FALSE,
+                 showticklabels = FALSE, title = ""),
+    yaxis = list(range = c(0, 8),  showgrid = FALSE, zeroline = FALSE,
+                 showticklabels = FALSE, title = ""),
+    shapes = list(
+      list(type = "rect", x0 = 0.5, x1 = 3.5, y0 = 3, y1 = 5,
+           fillcolor = COL_DATA, opacity = 0.2,
+           line = list(color = COL_DATA, width = 2)),
+      list(type = "rect", x0 = 6.5, x1 = 9.5, y0 = 3, y1 = 5,
+           fillcolor = COL_FIT, opacity = 0.2,
+           line = list(color = COL_FIT, width = 2)),
+      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 5.5, y1 = 5.5,
+           line = list(color = COL_TRUTH, width = 2)),
+      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 2.5, y1 = 2.5,
+           line = list(color = COL_ERROR, width = 2))
+    ),
+    annotations = list(
+      list(x = 2,   y = 4,   text = "<b>Pretrained<br>model</b>",
+           showarrow = FALSE, font = list(size = 13, color = COL_DATA)),
+      list(x = 8,   y = 4,   text = "<b>Your<br>task</b>",
+           showarrow = FALSE, font = list(size = 13, color = COL_FIT)),
+      list(x = 5,   y = 6.1, text = "Zero-shot / few-shot<br>(no extra training)",
+           showarrow = FALSE, font = list(size = 11, color = COL_TRUTH)),
+      list(x = 5,   y = 1.9, text = "Fine-tuning<br>(small labelled dataset)",
+           showarrow = FALSE, font = list(size = 11, color = COL_ERROR)),
+      list(x = 6.5, y = 5.5, text = "",
+           showarrow = TRUE, arrowhead = 2, arrowcolor = COL_TRUTH,
+           ax = -60, ay = 0),
+      list(x = 6.5, y = 2.5, text = "",
+           showarrow = TRUE, arrowhead = 2, arrowcolor = COL_ERROR,
+           ax = -60, ay = 0)
+    )
+  )
+```
+
+**Key insight:** the pretrained model has never seen your data, but its internal representations
+may transfer well to your problem — especially when labelled data is expensive or rare.

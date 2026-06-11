@@ -1,0 +1,76 @@
+---
+title: "07 — Model vs Reality"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+```
+
+The best linear fit looks reasonable **within** the training range.
+But extrapolate beyond it and the model diverges badly from the true signal.
+
+Use the buttons to toggle between the training range and the extrapolated view.
+
+```{r}
+fit <- lm(y ~ x, data = course_data)
+
+x_train  <- seq(0,   2 * pi, length.out = 300)
+x_extrap <- seq(-pi, 3 * pi, length.out = 500)
+
+truth_train  <- tibble(x = x_train,  y = true_signal(x_train))
+truth_extrap <- tibble(x = x_extrap, y = true_signal(x_extrap))
+fit_train    <- tibble(x = x_train,  y = predict(fit, newdata = tibble(x = x_train)))
+fit_extrap   <- tibble(x = x_extrap, y = predict(fit, newdata = tibble(x = x_extrap)))
+
+plot_ly() |>
+  add_trace(data = course_data, x = ~x, y = ~y,
+            type = "scatter", mode = "markers",
+            marker = list(color = COL_DATA),
+            name = "Observations", visible = TRUE) |>
+  add_trace(data = truth_train, x = ~x, y = ~y,
+            type = "scatter", mode = "lines",
+            line = list(color = COL_TRUTH, width = 2),
+            name = "True signal", visible = TRUE) |>
+  add_trace(data = fit_train, x = ~x, y = ~y,
+            type = "scatter", mode = "lines",
+            line = list(color = COL_FIT, width = 2, dash = "dash"),
+            name = "Linear fit", visible = TRUE) |>
+  add_trace(data = course_data, x = ~x, y = ~y,
+            type = "scatter", mode = "markers",
+            marker = list(color = COL_DATA),
+            name = "Observations", visible = FALSE, showlegend = FALSE) |>
+  add_trace(data = truth_extrap, x = ~x, y = ~y,
+            type = "scatter", mode = "lines",
+            line = list(color = COL_TRUTH, width = 2),
+            name = "True signal (extrap.)", visible = FALSE) |>
+  add_trace(data = fit_extrap, x = ~x, y = ~y,
+            type = "scatter", mode = "lines",
+            line = list(color = COL_FIT, width = 2, dash = "dash"),
+            name = "Linear fit (extrap.)", visible = FALSE) |>
+  layout(
+    title = "Does the model capture reality?",
+    xaxis = list(title = "x"),
+    yaxis = list(title = "y"),
+    updatemenus = list(list(
+      type = "buttons", direction = "right",
+      x = 0.5, xanchor = "center", y = 1.12,
+      buttons = list(
+        list(label = "Training range only",
+             method = "update",
+             args = list(list(visible = c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE)))),
+        list(label = "Extrapolated",
+             method = "update",
+             args = list(list(visible = c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))))
+      )
+    ))
+  )
+```
