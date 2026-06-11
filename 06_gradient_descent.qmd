@@ -65,8 +65,8 @@ run_sgd <- function(lr = 0.05, n_iter = 80, start_a = 1.5, start_b = -1.0) {
   bind_rows(history)
 }
 
-gd  <- run_gd()
-sgd <- run_sgd()
+gd  <- run_gd( start_a = 2.2, start_b = 1.2)
+sgd <- run_sgd(start_a = 2.2, start_b = 1.2)
 
 # Animated line fit (GD)
 x_seq      <- seq(0, 2 * pi, length.out = 200)
