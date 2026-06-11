@@ -15,24 +15,38 @@ execute:
 source("R/course_utils.R")
 ```
 
-The **gradient** points in the direction of steepest ascent.
-Moving in the **opposite** direction — the negative gradient — reduces the cost.
+The **gradient** of the cost function at a point $(a, b)$ is a vector of partial derivatives:
 
-The arrows below show the negative gradient (descent direction) at a few selected points,
-near and far from the minimum. The star marks the optimum.
+$$
+\nabla \text{MSE}(a, b) =
+\begin{pmatrix} \partial \text{MSE} / \partial a \\ \partial \text{MSE} / \partial b \end{pmatrix} =
+\begin{pmatrix} 2 \cdot \overline{(a + bx_i - y_i)} \\ 2 \cdot \overline{x_i(a + bx_i - y_i)} \end{pmatrix}
+$$
+
+where $\overline{\cdot}$ denotes the mean over all observations.
+
+The gradient points in the direction of **steepest ascent**.
+Moving in the **opposite** direction — the negative gradient — reduces the cost and brings us closer to the optimum.
+
+The arrows show the descent direction $-\nabla \text{MSE}$ at selected points near and far from the minimum.
+The star marks the optimum $(a^*, b^*)$.
 
 ```{r}
+# MSE for a line y = a + b*x
 mse_at <- function(intercept, slope) {
   y_hat <- intercept + slope * course_data$x
   mean((course_data$y - y_hat)^2)
 }
 
+# Gradient of MSE: partial derivatives w.r.t. intercept (a) and slope (b)
+# d(MSE)/da = 2 * mean(a + b*x - y)
+# d(MSE)/db = 2 * mean(x * (a + b*x - y))
 grad_at <- function(intercept, slope) {
   res <- intercept + slope * course_data$x - course_data$y
   list(da = 2 * mean(res), db = 2 * mean(course_data$x * res))
 }
 
-# Background heatmap
+# Dense grid of MSE values for the background heatmap
 heatmap_df <- expand.grid(
   slope     = seq(-1.5, 1.5, length.out = 80),
   intercept = seq(-0.5, 2.5, length.out = 80)
@@ -40,13 +54,13 @@ heatmap_df <- expand.grid(
   as_tibble() |>
   mutate(mse = map2_dbl(intercept, slope, mse_at))
 
-# OLS minimum = true optimum of the MSE surface
+# The true optimum is the OLS solution (where gradient = 0)
 fit_opt <- lm(y ~ x, data = course_data)
 opt_b   <- coef(fit_opt)[["x"]]
 opt_a   <- coef(fit_opt)[["(Intercept)"]]
 minimum <- tibble(slope = opt_b, intercept = opt_a)
 
-# Hand-placed points: a few near the minimum, a few far away
+# Selected evaluation points: 4 near the optimum, 4 in the outer region
 arrow_pts <- tibble(
   intercept = c(opt_a - 0.30, opt_a + 0.30, opt_a - 0.20, opt_a + 0.20,
                 2.1,   2.0,   0.1,   0.2),
@@ -55,35 +69,40 @@ arrow_pts <- tibble(
   region    = c(rep("Near minimum", 4), rep("Far from minimum", 4))
 ) |>
   mutate(
-    g     = map2(intercept, slope, grad_at),
-    da    = map_dbl(g, "da"),
-    db    = map_dbl(g, "db"),
-    norm  = sqrt(da^2 + db^2),
+    g    = map2(intercept, slope, grad_at),
+    da   = map_dbl(g, "da"),           # partial derivative w.r.t. a
+    db   = map_dbl(g, "db"),           # partial derivative w.r.t. b
+    norm = sqrt(da^2 + db^2),          # gradient magnitude (for normalisation)
+    # Arrow tip: move in the -gradient direction, fixed visual length
     a_end = intercept - 0.22 * da / norm,
     b_end = slope     - 0.22 * db / norm
   )
 
 ggplot() +
+  # MSE landscape as a colour heatmap
   geom_tile(data = heatmap_df,
             aes(x = slope, y = intercept, fill = mse)) +
   scale_fill_viridis_c(name = "MSE") +
+  # Descent arrows (negative gradient direction, normalised length)
   geom_segment(data = arrow_pts,
                aes(x = slope, y = intercept, xend = b_end, yend = a_end,
                    colour = region),
                linewidth = 0.8,
                arrow = arrow(length = unit(0.25, "cm"), type = "closed")) +
+  # Base points of each arrow
   geom_point(data = arrow_pts,
              aes(x = slope, y = intercept, colour = region),
              shape = 21, fill = "white", size = 3.5, stroke = 1.5) +
+  # Optimum marked with a star
   geom_point(data = minimum,
              aes(x = slope, y = intercept),
              shape = 8, colour = COL_ERROR, size = 5, stroke = 2) +
-  scale_colour_manual(values = c("Near minimum" = "white",
+  scale_colour_manual(values = c("Near minimum"    = "white",
                                  "Far from minimum" = COL_ERROR),
                       name = NULL) +
   coord_cartesian(xlim = c(-1.5, 1.5), ylim = c(-0.5, 2.5), expand = FALSE) +
   theme_course() +
   labs(title = "Steepest descent direction on the MSE surface",
-       subtitle = "Arrows point towards the minimum — star marks the optimum",
+       subtitle = "Arrows show −∇MSE (all same length); star marks the optimum",
        x = "Slope (b)", y = "Intercept (a)")
 ```
