@@ -39,19 +39,21 @@ heatmap_df <- expand.grid(
   as_tibble() |>
   mutate(mse = map2_dbl(intercept, slope, mse_at))
 
-# Arrow grid — sparse, easy to read
-scale <- 0.18
+# Arrow grid — keep base points well inside the tile boundaries
+arrow_len <- 0.2   # fixed arrow length in data units (direction only)
 arrow_pts <- expand.grid(
-  intercept = seq(0.25, 2, by = 0.75),
+  intercept = seq(0.25, 2.0, by = 0.75),
   slope     = seq(-1.0, 1.0, by = 0.5)
 ) |>
   as_tibble() |>
   mutate(
-    g     = map2(intercept, slope, grad_at),
-    da    = map_dbl(g, "da"),
-    db    = map_dbl(g, "db"),
-    a_end = intercept - scale * da,
-    b_end = slope     - scale * db
+    g    = map2(intercept, slope, grad_at),
+    da   = map_dbl(g, "da"),
+    db   = map_dbl(g, "db"),
+    norm = sqrt(da^2 + db^2),
+    # normalise to fixed length so arrows never escape the plot
+    a_end = intercept - arrow_len * da / norm,
+    b_end = slope     - arrow_len * db / norm
   )
 
 ggplot() +
@@ -65,8 +67,9 @@ ggplot() +
   geom_point(data = arrow_pts,
              aes(x = slope, y = intercept),
              colour = "white", fill = COL_ERROR, shape = 21, size = 3, stroke = 1.2) +
+  coord_cartesian(xlim = c(-1.5, 1.5), ylim = c(-0.5, 2.5), expand = FALSE) +
   theme_course() +
   labs(title = "Gradient arrows on the MSE surface",
-       subtitle = "Arrows point towards steepest ascent; descent moves opposite",
+       subtitle = "All arrows same length — direction shows where steepest ascent points",
        x = "Slope (b)", y = "Intercept (a)")
 ```
