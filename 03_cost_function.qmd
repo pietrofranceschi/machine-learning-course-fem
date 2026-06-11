@@ -33,9 +33,9 @@ intercepts <- seq(-0.5,  2.5, length.out = n_grid)
 z_mat <- outer(intercepts, slopes, Vectorize(mse_at))
 
 plot_ly(
-  x = ~slopes,
-  y = ~intercepts,
-  z = ~z_mat,
+  x = slopes,
+  y = intercepts,
+  z = z_mat,
   type = "surface",
   colorscale = "Viridis",
   showscale = TRUE

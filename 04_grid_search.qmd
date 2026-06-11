@@ -37,7 +37,7 @@ best  <- grid_df |> slice_min(mse, n = 1)
 z_mat <- matrix(grid_df$mse, nrow = n_grid, ncol = n_grid)
 
 plot_ly(
-  x = ~slopes, y = ~intercepts, z = ~z_mat,
+  x = slopes, y = intercepts, z = z_mat,
   type = "heatmap", colorscale = "Viridis",
   showscale = TRUE, name = "MSE"
 ) |>

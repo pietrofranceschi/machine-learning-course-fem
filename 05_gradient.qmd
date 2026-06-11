@@ -51,28 +51,23 @@ arrow_pts <- expand.grid(
     b_end = slope     - 0.08 * db
   )
 
-fig <- plot_ly(
-  x = ~slopes, y = ~intercepts, z = ~z_mat,
+plot_ly(
+  x = slopes, y = intercepts, z = z_mat,
   type = "heatmap", colorscale = "Viridis",
-  showscale = TRUE, name = "MSE"
-)
-
-for (i in seq_len(nrow(arrow_pts))) {
-  row <- arrow_pts[i, ]
-  fig <- fig |> add_trace(
-    x = c(row$slope, row$b_end),
-    y = c(row$intercept, row$a_end),
-    type = "scatter", mode = "lines",
-    line = list(color = "white", width = 2),
-    text = paste0("∇MSE magnitude = ", round(row$mag, 3)),
+  showscale = TRUE
+) |>
+  add_segments(
+    data      = arrow_pts,
+    x         = ~slope,     xend = ~b_end,
+    y         = ~intercept, yend = ~a_end,
+    line      = list(color = "white", width = 2),
+    text      = ~paste0("∇MSE magnitude = ", round(mag, 3)),
     hoverinfo = "text",
     showlegend = FALSE
+  ) |>
+  layout(
+    title = "Gradient arrows on the MSE surface (arrows point towards steepest ascent)",
+    xaxis = list(title = "Slope (b)"),
+    yaxis = list(title = "Intercept (a)")
   )
-}
-
-fig |> layout(
-  title = "Gradient arrows on the MSE surface (arrows point towards steepest ascent)",
-  xaxis = list(title = "Slope (b)"),
-  yaxis = list(title = "Intercept (a)")
-)
 ```

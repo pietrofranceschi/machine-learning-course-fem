@@ -77,7 +77,7 @@ sl_g   <- seq(-1.5, 1.5, length.out = n_grid)
 in_g   <- seq(-0.5, 2.5, length.out = n_grid)
 z_mat  <- outer(in_g, sl_g, Vectorize(mse_at))
 
-plot_ly(x = ~sl_g, y = ~in_g, z = ~z_mat,
+plot_ly(x = sl_g, y = in_g, z = z_mat,
         type = "heatmap", colorscale = "Viridis",
         showscale = FALSE, name = "MSE") |>
   add_trace(data = gd,  x = ~b, y = ~a,
