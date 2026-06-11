@@ -39,11 +39,11 @@ heatmap_df <- expand.grid(
   as_tibble() |>
   mutate(mse = map2_dbl(intercept, slope, mse_at))
 
-# Arrow grid
-scale <- 0.12
+# Arrow grid — sparse, easy to read
+scale <- 0.18
 arrow_pts <- expand.grid(
-  intercept = seq(0, 2, by = 0.4),
-  slope     = seq(-1.2, 1.2, by = 0.4)
+  intercept = seq(0.25, 2, by = 0.75),
+  slope     = seq(-1.0, 1.0, by = 0.5)
 ) |>
   as_tibble() |>
   mutate(
@@ -60,8 +60,11 @@ ggplot() +
   scale_fill_viridis_c(name = "MSE") +
   geom_segment(data = arrow_pts,
                aes(x = slope, y = intercept, xend = b_end, yend = a_end),
-               colour = "white", linewidth = 0.5,
-               arrow = arrow(length = unit(0.15, "cm"), type = "closed")) +
+               colour = "white", linewidth = 0.6,
+               arrow = arrow(length = unit(0.2, "cm"), type = "closed")) +
+  geom_point(data = arrow_pts,
+             aes(x = slope, y = intercept),
+             colour = "white", fill = COL_ERROR, shape = 21, size = 3, stroke = 1.2) +
   theme_course() +
   labs(title = "Gradient arrows on the MSE surface",
        subtitle = "Arrows point towards steepest ascent; descent moves opposite",
