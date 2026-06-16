@@ -44,4 +44,4 @@ model to a set of 1D noisy observations from a sinusoidal process.
 ---
 
 All code is in R using the tidyverse and tidymodels ecosystems.
-Source available on [GitHub](https://github.com/).
+Source available on [GitHub](https://github.com/pietrofranceschi/machine-learning-course-fem).

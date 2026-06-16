@@ -11,7 +11,7 @@ website:
         href: index.qmd
     right:
       - icon: github
-        href: https://github.com/
+        href: https://github.com/pietrofranceschi/machine-learning-course-fem
   sidebar:
     style: "docked"
     search: true
