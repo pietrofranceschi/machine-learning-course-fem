@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -21,11 +22,13 @@ Our goal: find a model that captures the underlying pattern — without knowing 
 The green curve is the **true signal** (what generated the data). In a real problem, we never see this.
 
 ```{r}
+# Fine grid for drawing a smooth true-signal curve
 truth_df <- tibble(
   x = seq(0, 2 * pi, length.out = 300),
   y = true_signal(x)
 )
 
+# Overlay the true signal (known only to us) and the noisy observations (the data)
 p <- ggplot() +
   geom_line(
     data = truth_df,

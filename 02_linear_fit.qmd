@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -20,10 +21,11 @@ The simplest model: a straight line. We find the line that **minimises the sum o
 Toggle the **Residuals** trace in the legend to show or hide the error segments.
 
 ```{r}
-fit    <- lm(y ~ x, data = course_data)
+fit    <- lm(y ~ x, data = course_data)   # fit OLS line: minimises sum of squared residuals
 fit_df <- course_data |>
-  mutate(y_hat = predict(fit))
+  mutate(y_hat = predict(fit))             # attach model predictions to the data frame
 
+# Vertical segments show residuals; their squared lengths are what OLS minimises
 p <- ggplot(fit_df, aes(x = x)) +
   geom_segment(
     aes(xend = x, y = y, yend = y_hat, colour = "Residuals"),

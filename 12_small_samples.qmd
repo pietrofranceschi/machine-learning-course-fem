@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -20,25 +21,28 @@ Press **Play** to step through sample sizes n = 5, 10, 20, 50.
 The dashed green curve is the true signal.
 
 ```{r}
-ns     <- c(5, 10, 20, 50)
+ns     <- c(5, 10, 20, 50)   # sample sizes to animate through
 degree <- 5
 x_seq  <- seq(0, 2 * pi, length.out = 300)
-truth  <- tibble(x = x_seq, y = true_signal(x_seq))
+truth  <- tibble(x = x_seq, y = true_signal(x_seq))  # reference: the true underlying curve
 
+# For each n: draw a random subset, fit a degree-5 polynomial, predict on x_seq
 fit_frames <- map_dfr(ns, function(n) {
-  set.seed(n)
+  set.seed(n)   # same seed per n so the subset matches between fit_frames and data_frames
   sub <- course_data[sample(nrow(course_data), min(n, nrow(course_data))), ]
   m   <- lm(y ~ poly(x, degree, raw = TRUE), data = sub)
   tibble(x = x_seq, y = predict(m, newdata = tibble(x = x_seq)),
          frame = as.character(n))
 })
 
+# The subset of observed points shown in each animation frame (must match fit_frames seeds)
 data_frames <- map_dfr(ns, function(n) {
   set.seed(n)
   course_data[sample(nrow(course_data), min(n, nrow(course_data))), ] |>
     mutate(frame = as.character(n))
 })
 
+# Animated plot — press Play to step from n = 5 to n = 50
 p <- ggplot() +
   geom_line(data = truth, aes(x = x, y = y),
             colour = COL_TRUTH, linewidth = 1, linetype = "dashed") +
@@ -46,7 +50,7 @@ p <- ggplot() +
             colour = COL_FIT, linewidth = 1) +
   geom_point(data = data_frames, aes(x = x, y = y, frame = frame),
              colour = COL_DATA, size = 3) +
-  coord_cartesian(ylim = c(-3, 3)) +
+  coord_cartesian(ylim = c(-3, 3)) +   # clip extreme excursions of the fit at small n
   theme_course() +
   labs(title = paste0("Degree-", degree, " polynomial fit by sample size"),
        x = "x", y = "y")

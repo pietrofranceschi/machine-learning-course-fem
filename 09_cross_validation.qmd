@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -20,38 +21,46 @@ For each polynomial degree, we fit on the training set and measure error on both
 
 - The **training error** always decreases as degree grows.
 - The **validation error** first drops, then rises — this rise is **overfitting**.
-
-Hover the curves to read the exact errors at each degree.
+- The **optimal complexity** is the degree that minimises the validation error.
 
 ```{r}
-set.seed(99)
-n_train <- floor(0.8 * nrow(course_data))
-idx     <- sample(nrow(course_data), n_train)
-train   <- course_data[idx, ]
-val     <- course_data[-idx, ]
+set.seed(99)                                   # make the random split reproducible
+n_train <- floor(0.8 * nrow(course_data))      # 80% of rows go to training
+idx     <- sample(nrow(course_data), n_train)  # random row indices for the training set
+train   <- course_data[idx, ]                  # training set
+val     <- course_data[-idx, ]                 # validation set (remaining 20%)
 
-degrees <- 1:12
+degrees <- 1:20  # polynomial degrees to evaluate
 
+# For each degree: fit a polynomial on the training set, then compute MSE on both sets.
+# map_dfr iterates over degrees and row-binds the results into one data frame.
 errors <- map_dfr(degrees, function(d) {
-  m <- lm(y ~ poly(x, d, raw = TRUE), data = train)
+  m <- lm(y ~ poly(x, d, raw = TRUE), data = train)  # fit degree-d polynomial
   tibble(
     degree     = d,
-    train      = mean((train$y - predict(m))^2),
-    validation = mean((val$y - predict(m, newdata = val))^2)
+    train      = mean((train$y - predict(m))^2),              # training MSE
+    validation = mean((val$y - predict(m, newdata = val))^2)  # validation MSE
   )
 })
 
+# Find the degree with the lowest validation error — the best complexity
+best <- errors |> slice_min(validation, n = 1)
+
+# Reshape to long format so ggplot can colour lines by set (train vs validation)
 errors_long <- errors |>
   pivot_longer(c(train, validation), names_to = "set", values_to = "mse")
 
-p <- ggplot(errors_long, aes(x = degree, y = mse, colour = set)) +
+ggplot(errors_long, aes(x = degree, y = mse, colour = set)) +
+  geom_vline(xintercept = best$degree,                            # mark the optimal degree
+             linetype = "dashed", colour = COL_TRUTH, linewidth = 0.8) +
   geom_line(linewidth = 1) +
   geom_point(size = 3) +
+  annotate("label", x = best$degree, y = max(errors_long$mse) * 0.95,  # text label near the top
+           label = paste0("Optimal\ndegree = ", best$degree),
+           colour = COL_TRUTH, size = 3.5, label.size = 0) +
   scale_colour_manual(values = c(train = COL_FIT, validation = COL_DATA)) +
   scale_x_continuous(breaks = degrees) +
   theme_course() +
   labs(title = "Bias–variance tradeoff",
        x = "Polynomial degree", y = "MSE")
-
-ggplotly(p)
 ```

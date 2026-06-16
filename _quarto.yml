@@ -1,0 +1,63 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Machine Learning — FEM Course"
+  description: "An introductory 2-day course on machine learning concepts built around polynomial regression."
+  navbar:
+    left:
+      - text: "Home"
+        href: index.qmd
+    right:
+      - icon: github
+        href: https://github.com/
+  sidebar:
+    style: "docked"
+    search: true
+    contents:
+      - text: "Overview"
+        href: index.qmd
+      - section: "Day 1 — Foundations"
+        contents:
+          - text: "01 — The Data and the Challenge"
+            href: 01_data_and_problem.qmd
+          - text: "02 — Linear Fit"
+            href: 02_linear_fit.qmd
+          - text: "03 — Cost Function"
+            href: 03_cost_function.qmd
+          - text: "04 — Grid Search"
+            href: 04_grid_search.qmd
+          - text: "05 — The Gradient"
+            href: 05_gradient.qmd
+          - text: "06 — Gradient Descent"
+            href: 06_gradient_descent.qmd
+      - section: "Day 2 — Model Evaluation"
+        contents:
+          - text: "07 — Model vs Reality"
+            href: 07_model_vs_reality.qmd
+          - text: "08 — Polynomial Complexity"
+            href: 08_polynomial_complexity.qmd
+          - text: "08b — Bias–Variance Tradeoff"
+            href: 08b_bias_variance.qmd
+          - text: "09 — Cross-Validation"
+            href: 09_cross_validation.qmd
+          - text: "09b — Validation Schemes"
+            href: 09b_validation_schemes.qmd
+          - text: "10 — Double Cross-Validation"
+            href: 10_double_cv.qmd
+          - text: "11 — Loss Functions"
+            href: 11_loss_functions.qmd
+          - text: "12 — Small Samples"
+            href: 12_small_samples.qmd
+          - text: "13 — Zero-Shot Models"
+            href: 13_zero_shot.qmd
+          - text: "14 — ML Ecosystems"
+            href: 14_ml_ecosystems.qmd
+          - text: "15 — Tidymodels Demo"
+            href: 15_tidymodels.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true

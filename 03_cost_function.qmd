@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -20,18 +21,21 @@ Visualising MSE over all possible values of a (intercept) and b (slope) creates 
 The minimum of this surface is the best linear fit. Rotate the plot to see the bowl shape.
 
 ```{r}
+# Compute MSE for any (intercept, slope) pair — the function we want to minimise
 mse_at <- function(intercept, slope) {
   y_hat <- intercept + slope * course_data$x
   mean((course_data$y - y_hat)^2)
 }
 
 n_grid     <- 60
-slopes     <- seq(-1.5,  1.5, length.out = n_grid)
-intercepts <- seq(-0.5,  2.5, length.out = n_grid)
+slopes     <- seq(-1.5,  1.5, length.out = n_grid)   # range of slope values to visualise
+intercepts <- seq(-0.5,  2.5, length.out = n_grid)   # range of intercept values to visualise
 
+# Evaluate MSE on every (intercept, slope) combination; outer() vectorises over both grids
 # z[i, j] = MSE at intercepts[i], slopes[j]  (plotly: rows=y, cols=x)
 z_mat <- outer(intercepts, slopes, Vectorize(mse_at))
 
+# 3-D surface: the bowl shape shows why the minimum is unique
 plot_ly(
   x = slopes,
   y = intercepts,

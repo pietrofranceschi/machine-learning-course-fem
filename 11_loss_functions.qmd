@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -25,11 +26,12 @@ Each panel shows how individual observations contribute to the total loss.
 Hover a point to see its contribution.
 
 ```{r}
-# Panel 1: MSE
+# --- Panel 1: MSE (regression) ---
+# Each point's contribution is the squared vertical distance from the fitted line
 reg_df <- course_data |>
   mutate(
-    y_hat = predict(lm(y ~ x, data = course_data)),
-    loss  = (y - y_hat)^2,
+    y_hat = predict(lm(y ~ x, data = course_data)),  # OLS fitted values
+    loss  = (y - y_hat)^2,                            # individual squared residual
     text  = paste0("MSE contribution: ", round(loss, 3))
   )
 
@@ -40,15 +42,16 @@ p_mse <- ggplot(reg_df, aes(x = x, y = y, text = text)) +
   theme_course() +
   labs(title = "Regression: MSE", x = "x", y = "y")
 
-# Panel 2: Binary log-loss
+# --- Panel 2: Binary log-loss (binary cross-entropy) ---
+# Penalises confident wrong predictions much more than uncertain ones
 set.seed(5)
 bin_df <- tibble(
   x   = runif(60, 0, 1),
-  lab = as.integer(x + rnorm(60, 0, 0.3) > 0.5)
+  lab = as.integer(x + rnorm(60, 0, 0.3) > 0.5)   # noisy binary labels
 ) |>
   mutate(
-    p_hat = plogis(4 * x - 2),
-    loss  = -(lab * log(p_hat + 1e-8) + (1 - lab) * log(1 - p_hat + 1e-8)),
+    p_hat = plogis(4 * x - 2),  # sigmoid of a linear score: P(class = 1 | x)
+    loss  = -(lab * log(p_hat + 1e-8) + (1 - lab) * log(1 - p_hat + 1e-8)),  # binary cross-entropy
     text  = paste0("Log-loss: ", round(loss, 3))
   )
 
@@ -59,13 +62,15 @@ p_logloss <- ggplot(bin_df, aes(x = x, y = p_hat, text = text)) +
   theme_course() +
   labs(title = "Binary classification: log-loss", x = "x", y = "P(class = 1)")
 
-# Panel 3: Cross-entropy (3 classes)
+# --- Panel 3: Multiclass cross-entropy (3 classes) ---
+# Loss = -log(probability assigned to the true class); high when the model is confident and wrong
 set.seed(8)
 mc_df <- tibble(
   x     = runif(60, 0, 1),
   class = sample(0:2, 60, replace = TRUE)
 ) |>
   mutate(
+    # Simulated per-class probabilities, clamped to [0.02, 0.98] to avoid log(0)
     p0   = pmax(pmin(0.8 - 0.5 * x + rnorm(n(), 0, 0.1), 0.98), 0.02),
     p1   = pmax(pmin(0.5 * x       + rnorm(n(), 0, 0.1), 0.98), 0.02),
     p2   = pmax(1 - p0 - p1, 0.02),
@@ -86,6 +91,7 @@ p_ce <- ggplot(mc_df, aes(x = x, y = loss, colour = factor(class), text = text))
   theme_course() +
   labs(title = "Multiclass: cross-entropy per point", x = "x", y = "Loss")
 
+# Arrange the three panels side by side; hover tooltip shows each point's loss value
 subplot(
   ggplotly(p_mse,     tooltip = "text"),
   ggplotly(p_logloss, tooltip = "text"),

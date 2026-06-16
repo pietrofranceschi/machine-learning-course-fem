@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -25,15 +26,16 @@ The chart shows 20 random 80/20 splits. The double-CV estimate is consistently h
 
 ```{r}
 set.seed(42)
-n_reps  <- 20
+n_reps  <- 20     # number of independent outer splits
 degrees <- 1:10
 
 results <- map_dfr(seq_len(n_reps), function(r) {
+  # Outer split: holds back a test set that is never touched during model selection
   idx         <- sample(nrow(course_data), floor(0.8 * nrow(course_data)))
   outer_train <- course_data[idx,  ]
   outer_val   <- course_data[-idx, ]
 
-  # Inner CV on outer_train to select degree
+  # Inner 5-fold CV on outer_train only — picks the best degree without peeking at outer_val
   folds  <- sample(rep(1:5, length.out = nrow(outer_train)))
   cv_mse <- map_dbl(degrees, function(d) {
     mean(map_dbl(1:5, function(k) {
@@ -44,16 +46,17 @@ results <- map_dfr(seq_len(n_reps), function(r) {
     }))
   })
 
-  best_d   <- degrees[which.min(cv_mse)]
-  m_best   <- lm(y ~ poly(x, best_d, raw = TRUE), data = outer_train)
+  best_d <- degrees[which.min(cv_mse)]                              # degree chosen by inner CV
+  m_best <- lm(y ~ poly(x, best_d, raw = TRUE), data = outer_train) # refit on all of outer_train
 
   tibble(
     rep    = r,
-    single = min(cv_mse),
-    double = mean((outer_val$y - predict(m_best, newdata = outer_val))^2)
+    single = min(cv_mse),   # best inner-CV error — optimistic because the degree was picked to minimise it
+    double = mean((outer_val$y - predict(m_best, newdata = outer_val))^2)  # outer error — honest estimate
   )
 })
 
+# Reshape to long format so both methods can be coloured on the same plot
 results_long <- results |>
   pivot_longer(c(single, double), names_to = "method", values_to = "mse") |>
   mutate(method = if_else(method == "single",
@@ -71,5 +74,5 @@ p <- ggplot(results_long, aes(x = rep, y = mse, colour = method)) +
   labs(title = "Single CV vs double CV across 20 random splits",
        x = "Repetition", y = "MSE estimate")
 
-ggplotly(p)
+p
 ```

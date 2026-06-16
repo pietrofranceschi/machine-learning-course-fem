@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -20,22 +21,25 @@ Each dot is one candidate (a, b) pair. Hover over a dot to see its MSE.
 The red star marks the grid point with the lowest MSE.
 
 ```{r}
+# Compute MSE for any (intercept, slope) pair
 mse_at <- function(intercept, slope) {
   y_hat <- intercept + slope * course_data$x
   mean((course_data$y - y_hat)^2)
 }
 
-n_grid     <- 25
+n_grid     <- 25   # coarser than the surface plot to make individual points visible
 slopes     <- seq(-1.5,  1.5, length.out = n_grid)
 intercepts <- seq(-0.5,  2.5, length.out = n_grid)
 
+# All (intercept, slope) combinations and their MSE — one row per grid point
 grid_df <- expand.grid(intercept = intercepts, slope = slopes) |>
   as_tibble() |>
   mutate(mse = map2_dbl(intercept, slope, mse_at))
 
-best  <- grid_df |> slice_min(mse, n = 1)
-z_mat <- matrix(grid_df$mse, nrow = n_grid, ncol = n_grid)
+best  <- grid_df |> slice_min(mse, n = 1)                   # grid point closest to the true minimum
+z_mat <- matrix(grid_df$mse, nrow = n_grid, ncol = n_grid)  # MSE reshaped for the heatmap background
 
+# Layer 1: smooth heatmap background; layer 2: all grid points; layer 3: best point as a star
 plot_ly(
   x = slopes, y = intercepts, z = z_mat,
   type = "heatmap", colorscale = "Viridis",

@@ -1,0 +1,182 @@
+---
+title: "15 — Tidymodels: Polynomial Regression with Double CV"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+source("R/course_utils.R")
+library(tidymodels)
+```
+
+In notebook 10 we coded **double cross-validation by hand** to get an honest generalisation
+estimate for polynomial regression.
+Here we do the same thing using **tidymodels** — the current standard ML framework in R.
+
+Every ML workflow, no matter how complex, has the same four building blocks:
+
+| Block | tidymodels object | What it does |
+|---|---|---|
+| Resampling | `nested_cv()` | outer + inner CV folds |
+| Feature engineering | `recipe` + `step_poly()` | polynomial expansion |
+| Model | `linear_reg()` | linear regression via `lm` |
+| Tuning | `tune_grid()` | sweep over polynomial degrees |
+
+---
+
+### Step 1 — Define the workflow
+
+A **recipe** describes feature engineering. A **model spec** picks the algorithm.
+A **workflow** bundles them so the whole pipeline is tuned and evaluated as one unit — no data leakage.
+
+```{r}
+# recipe: expand x into polynomial features; degree is left as a tuning placeholder
+rec <- recipe(y ~ x, data = course_data) |>
+  step_poly(x, degree = tune())
+
+# model spec: ordinary linear regression
+spec <- linear_reg() |> set_engine("lm")
+
+# workflow: recipe + model travel together through every CV fold
+wf <- workflow() |>
+  add_recipe(rec) |>
+  add_model(spec)
+```
+
+---
+
+### Step 2 — Nested (double) CV
+
+`nested_cv()` builds the two-level structure from notebook 10 automatically:
+
+- **Outer loop** (5 folds): each fold holds back a test set that is *never* seen during tuning.
+- **Inner loop** (5 folds on the outer training data): used by `tune_grid()` to find the best degree.
+
+```{r}
+set.seed(42)
+
+nested <- nested_cv(
+  course_data,
+  outside = vfold_cv(v = 5),   # 5 outer folds → honest error estimate
+  inside  = vfold_cv(v = 5)    # 5 inner folds → degree selection
+)
+
+degree_grid <- tibble(degree = 1:10)   # candidate polynomial degrees
+```
+
+---
+
+### Step 3 — Tune and evaluate across outer folds
+
+For each outer fold we:
+1. Run `tune_grid()` on the inner folds → picks the best degree without touching the outer test set.
+2. Refit the finalised workflow on the outer training data.
+3. Predict on the outer hold-out → honest RMSE.
+
+```{r}
+outer_results <- map_dfr(seq_len(nrow(nested)), function(i) {
+  outer_split <- nested$splits[[i]]
+  inner_folds <- nested$inner_resamples[[i]]
+
+  # inner CV: select best degree using only the outer-training data
+  tune_res <- tune_grid(
+    wf, inner_folds,
+    grid    = degree_grid,
+    metrics = metric_set(rmse),
+    control = control_grid(verbose = FALSE)
+  )
+  best_d <- select_best(tune_res, metric = "rmse")
+
+  # refit on outer training, evaluate on outer test (never seen before)
+  final_wf    <- finalize_workflow(wf, best_d)
+  outer_train <- analysis(outer_split)
+  outer_test  <- assessment(outer_split)
+  fitted      <- fit(final_wf, outer_train)
+  preds       <- predict(fitted, outer_test)
+
+  tibble(
+    outer_fold  = i,
+    best_degree = best_d$degree,
+    rmse        = sqrt(mean((outer_test$y - preds$.pred)^2))
+  )
+})
+
+outer_results |>
+  mutate(across(rmse, \(x) round(x, 3)))
+```
+
+The reported RMSE values are **honest**: each was computed on data that played no role in
+choosing the degree. Compare with the optimistic single-CV estimate from notebook 10.
+
+---
+
+### Selected degrees across outer folds
+
+```{r}
+ggplot(outer_results, aes(x = factor(outer_fold), y = best_degree)) +
+  geom_col(fill = COL_FIT, alpha = 0.85, width = 0.6) +
+  geom_hline(yintercept = mean(outer_results$best_degree),
+             linetype = "dashed", colour = COL_TRUTH, linewidth = 0.8) +
+  annotate("label",
+           x = 5.4, y = mean(outer_results$best_degree),
+           label = paste0("mean = ", round(mean(outer_results$best_degree), 1)),
+           colour = COL_TRUTH, size = 3.5, label.size = 0) +
+  scale_y_continuous(breaks = 1:10, limits = c(0, 10)) +
+  theme_course() +
+  labs(title = "Best polynomial degree selected per outer fold (inner CV)",
+       x = "Outer fold", y = "Selected degree")
+```
+
+---
+
+### Final model — fitted on all data
+
+Double CV gives the honest performance estimate.
+The final model is then refit on **all available data** using the most frequently selected degree.
+
+```{r}
+final_degree <- outer_results |>
+  count(best_degree) |>
+  slice_max(n, n = 1, with_ties = FALSE) |>
+  pull(best_degree)
+
+final_wf <- workflow() |>
+  add_recipe(recipe(y ~ x, data = course_data) |> step_poly(x, degree = final_degree)) |>
+  add_model(linear_reg() |> set_engine("lm")) |>
+  fit(data = course_data)
+
+# smooth prediction curve for plotting
+pred_grid      <- tibble(x = seq(0, 2 * pi, length.out = 300))
+pred_grid$yhat <- predict(final_wf, pred_grid)$.pred
+
+truth_df <- tibble(x = pred_grid$x, y = sin(x))
+
+ggplot() +
+  geom_point(data = course_data,
+             aes(x = x, y = y, colour = "Observations"),
+             size = 2, alpha = 0.7) +
+  geom_line(data = truth_df,
+            aes(x = x, y = y, colour = "True signal"),
+            linewidth = 1) +
+  geom_line(data = pred_grid,
+            aes(x = x, y = yhat, colour = "Fitted model"),
+            linewidth = 1.2) +
+  scale_colour_manual(values = c(
+    "Observations" = COL_DATA,
+    "True signal"  = COL_TRUTH,
+    "Fitted model" = COL_FIT
+  )) +
+  theme_course() +
+  labs(
+    title = paste0("Final polynomial model (degree = ", final_degree,
+                   ") — fitted on all data"),
+    x = "x", y = "y"
+  )
+```

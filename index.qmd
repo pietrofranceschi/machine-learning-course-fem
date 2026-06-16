@@ -1,0 +1,47 @@
+---
+title: "Machine Learning — FEM Course"
+format:
+  html:
+    toc: false
+---
+
+An introductory 2-day course on machine learning, developed at the
+[Fondazione Edmund Mach](https://www.fmach.it).
+
+The course focuses on **general concepts** rather than specific algorithms.
+All demonstrations are built around one running example: fitting a polynomial
+model to a set of 1D noisy observations from a sinusoidal process.
+
+---
+
+## Day 1 — Foundations
+
+| # | Topic |
+|---|---|
+| [01](01_data_and_problem.qmd) | The data and the challenge |
+| [02](02_linear_fit.qmd) | Fitting a straight line |
+| [03](03_cost_function.qmd) | The cost function |
+| [04](04_grid_search.qmd) | Finding the minimum by grid search |
+| [05](05_gradient.qmd) | The gradient |
+| [06](06_gradient_descent.qmd) | Gradient and stochastic gradient descent |
+
+## Day 2 — Model Evaluation
+
+| # | Topic |
+|---|---|
+| [07](07_model_vs_reality.qmd) | Model vs reality — the danger of extrapolation |
+| [08](08_polynomial_complexity.qmd) | Polynomial complexity |
+| [08b](08b_bias_variance.qmd) | Bias–variance tradeoff |
+| [09](09_cross_validation.qmd) | Cross-validation and overfitting |
+| [09b](09b_validation_schemes.qmd) | Validation schemes |
+| [10](10_double_cv.qmd) | Double cross-validation |
+| [11](11_loss_functions.qmd) | Loss functions |
+| [12](12_small_samples.qmd) | Small samples |
+| [13](13_zero_shot.qmd) | Zero-shot models |
+| [14](14_ml_ecosystems.qmd) | ML ecosystems in R and Python |
+| [15](15_tidymodels.qmd) | Tidymodels — double CV in practice |
+
+---
+
+All code is in R using the tidyverse and tidymodels ecosystems.
+Source available on [GitHub](https://github.com/).

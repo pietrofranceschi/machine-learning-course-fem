@@ -1,0 +1,115 @@
+---
+title: "08b — Bias and Variance"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+# Load shared utilities, colour constants, and course_data
+source("R/course_utils.R")
+```
+
+**Bias** is systematic error — a too-simple model cannot capture the true shape no matter
+how much data it sees. **Variance** is instability — a too-complex model changes dramatically
+depending on which training points it happened to see.
+
+The two are in tension: reducing one tends to increase the other.
+
+## Fits across 100 independent training sets
+
+We draw 100 datasets of size 50 from the same process. For each, we fit polynomials
+of degree 1, 3, and 9. Each thin red curve is one fit; the dark curve is their average;
+the dashed green line is the truth.
+
+```{r}
+#| label: spaghetti
+
+# ── simulation parameters ──────────────────────────────────────────────────
+set.seed(42)
+n_datasets <- 100   # how many independent training sets to simulate
+n          <- 50    # size of each training set (same as course_data)
+x_seq      <- seq(0, 2 * pi, length.out = 300)  # fine grid for predictions
+
+# ── generate 100 independent training sets from the same DGP ──────────────
+# Each dataset is a fresh draw: new x locations, new noise realisations.
+# This simulates "what if a different lab had collected the data?"
+datasets <- map(seq_len(n_datasets), function(i) {
+  tibble(
+    x = runif(n, 0, 2 * pi),
+    y = sin(x) + rnorm(n, 0, 0.3)
+  )
+})
+
+# ── degrees to showcase and their plot labels ──────────────────────────────
+showcase <- c(1, 3, 9)
+labels   <- c(
+  "1" = "Degree 1 — high bias, low variance",
+  "3" = "Degree 3 — low bias, low variance",
+  "9" = "Degree 9 — low bias, high variance"
+)
+
+# ── fit every degree on every dataset and collect predictions ──────────────
+# Outer loop: polynomial degree; inner loop: dataset index.
+# For each combination we fit the model and evaluate it on x_seq.
+# Result: one long tibble with columns x, y_pred, dataset, label.
+spaghetti <- map_dfr(showcase, function(d) {
+  map_dfr(seq_len(n_datasets), function(i) {
+    m <- lm(y ~ poly(x, d, raw = TRUE), data = datasets[[i]])
+    tibble(
+      x       = x_seq,
+      y_pred  = predict(m, newdata = tibble(x = x_seq)),
+      dataset = i,
+      label   = labels[as.character(d)]
+    )
+  })
+}) |>
+  mutate(label = factor(label, levels = labels))  # fix facet order
+
+# ── average prediction across the 100 datasets ────────────────────────────
+# This is the "expected model": what the algorithm produces on average.
+# The gap between this and the truth is the BIAS.
+mean_curves <- spaghetti |>
+  group_by(label, x) |>
+  summarise(mean_pred = mean(y_pred), .groups = "drop")
+
+# ── true function, replicated once per facet ──────────────────────────────
+truth_faceted <- map_dfr(showcase, function(d) {
+  tibble(x = x_seq, y = sin(x_seq), label = labels[as.character(d)])
+}) |>
+  mutate(label = factor(label, levels = labels))
+
+# ── plot ───────────────────────────────────────────────────────────────────
+ggplot() +
+  # one faint line per dataset — the spread of these lines is the VARIANCE
+  geom_line(data    = spaghetti,
+            mapping = aes(x = x, y = y_pred, group = dataset),
+            colour = COL_FIT, alpha = 0.08, linewidth = 0.3) +
+  # average of all 100 fits — distance from truth line is the BIAS
+  geom_line(data    = mean_curves,
+            mapping = aes(x = x, y = mean_pred),
+            colour = COL_DATA, linewidth = 1.2) +
+  # the true underlying function sin(x)
+  geom_line(data    = truth_faceted,
+            mapping = aes(x = x, y = y),
+            colour = COL_TRUTH, linewidth = 0.9, linetype = "dashed") +
+  coord_cartesian(ylim = c(-2.5, 2.5)) +  # clip extreme degree-9 excursions
+  facet_wrap(~label) +
+  theme_course() +
+  labs(
+    title    = "100 independent fits on different training sets",
+    subtitle = "Red (faint): individual fits  |  Dark: average  |  Green dashed: truth",
+    x = "x", y = "y"
+  )
+```
+
+- **Degree 1**: all fits cluster tightly (low variance) but consistently miss the curve (high bias).
+- **Degree 3**: fits spread a little more but their average tracks the truth well.
+- **Degree 9**: fits swing wildly (high variance); averaged out, they are close to the truth (low bias).
+

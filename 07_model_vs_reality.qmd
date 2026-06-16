@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -21,16 +22,20 @@ But extrapolate beyond it and the model diverges badly from the true signal.
 Use the buttons to toggle between the training range and the extrapolated view.
 
 ```{r}
-fit <- lm(y ~ x, data = course_data)
+fit <- lm(y ~ x, data = course_data)   # OLS linear fit on the training range [0, 2π]
 
+# Two x grids: one covering the training data, one extending well beyond it
 x_train  <- seq(0,   2 * pi, length.out = 300)
 x_extrap <- seq(-pi, 3 * pi, length.out = 500)
 
+# True signal and model predictions evaluated on both grids
 truth_train  <- tibble(x = x_train,  y = true_signal(x_train))
 truth_extrap <- tibble(x = x_extrap, y = true_signal(x_extrap))
 fit_train    <- tibble(x = x_train,  y = predict(fit, newdata = tibble(x = x_train)))
 fit_extrap   <- tibble(x = x_extrap, y = predict(fit, newdata = tibble(x = x_extrap)))
 
+# Six traces are added: traces 1-3 for the training view, traces 4-6 for the extrapolated view.
+# The buttons toggle which set is visible — only one view is shown at a time.
 plot_ly() |>
   add_trace(data = course_data, x = ~x, y = ~y,
             type = "scatter", mode = "markers",

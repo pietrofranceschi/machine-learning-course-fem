@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -19,9 +20,10 @@ Increasing the **degree** of the polynomial lets us fit more complex shapes.
 Use the buttons to see how each degree fits the sinusoidal data.
 
 ```{r}
-degrees <- c(1, 3, 5, 9, 15)
+degrees <- c(1, 3, 5, 9, 15)             # degrees to compare interactively
 x_seq   <- seq(0, 2 * pi, length.out = 300)
 
+# Fit each polynomial and collect smooth predictions in one long tibble
 fits <- map(degrees, function(d) {
   m <- lm(y ~ poly(x, d, raw = TRUE), data = course_data)
   tibble(x = x_seq, y = predict(m, newdata = tibble(x = x_seq)), degree = d)
@@ -29,6 +31,7 @@ fits <- map(degrees, function(d) {
 
 fig <- plot_ly()
 
+# Observations layer — always visible regardless of which degree is selected
 fig <- add_trace(fig,
   data = course_data, x = ~x, y = ~y,
   type = "scatter", mode = "markers",
@@ -36,6 +39,7 @@ fig <- add_trace(fig,
   name = "Observations"
 )
 
+# Add one trace per degree; only the first is visible at load time
 for (i in seq_along(degrees)) {
   dat <- fits |> filter(degree == degrees[i])
   fig <- add_trace(fig,
@@ -43,13 +47,14 @@ for (i in seq_along(degrees)) {
     type = "scatter", mode = "lines",
     line = list(color = COL_FIT, width = 2),
     name = paste0("Degree ", degrees[i]),
-    visible = (i == 1)
+    visible = (i == 1)   # TRUE only for degree 1; FALSE for all others
   )
 }
 
+# One button per degree: clicking it reveals that trace and hides the rest
 buttons <- map(seq_along(degrees), function(i) {
-  vis <- c(TRUE, rep(FALSE, length(degrees)))
-  vis[i + 1] <- TRUE
+  vis <- c(TRUE, rep(FALSE, length(degrees)))  # observations always on
+  vis[i + 1] <- TRUE                           # show only this degree's fit
   list(
     label  = paste0("Degree ", degrees[i]),
     method = "update",
@@ -67,4 +72,30 @@ fig |> layout(
     buttons = buttons
   ))
 )
+```
+
+A more complex model can always reproduce the training data at least as well as a simpler one — so **training MSE never increases with degree**.
+
+```{r}
+degrees_all <- 1:15
+
+# Fit each polynomial and extract in-sample MSE (residuals on the same data used for fitting)
+mse_train <- map_dbl(degrees_all, function(d) {
+  m <- lm(y ~ poly(x, d, raw = TRUE), data = course_data)
+  mean(residuals(m)^2)
+})
+
+mse_df <- tibble(degree = degrees_all, mse = mse_train)
+
+# Training MSE can only stay flat or decrease as degree grows — more flexibility always fits the training points better
+plot_ly(mse_df, x = ~degree, y = ~mse,
+        type = "scatter", mode = "lines+markers",
+        line   = list(color = COL_FIT, width = 2),
+        marker = list(color = COL_FIT, size = 7),
+        name   = "Training MSE") |>
+  layout(
+    title  = "Training MSE always decreases with model complexity",
+    xaxis  = list(title = "Polynomial degree", dtick = 1),
+    yaxis  = list(title = "Training MSE")
+  )
 ```

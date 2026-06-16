@@ -1,0 +1,325 @@
+---
+title: "14 — ML Ecosystems in R and Python"
+format:
+  html:
+    embed-resources: true
+    code-fold: false
+    toc: true
+execute:
+  eval: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+# Load shared utilities, colour constants, and course_data
+source("R/course_utils.R")
+```
+
+This document is a **reference map** of the major machine learning frameworks in R and Python.
+None of the code blocks are executed — they exist to show the style and feel of each API.
+
+---
+
+## R
+
+### tidymodels ⭐ recommended
+
+**Maintainer:** Posit (formerly RStudio) — actively developed.
+
+`tidymodels` is a collection of packages that brings a unified, tidy-friendly API to the full
+modelling workflow: data splitting, pre-processing, model specification, tuning, and evaluation.
+It supersedes `caret` and is the current community standard.
+
+| Package | Role |
+|---|---|
+| `rsample` | train/test splits, cross-validation folds |
+| `recipes` | feature engineering pipeline |
+| `parsnip` | unified model interface (swap engines without rewriting) |
+| `workflows` | bundle recipe + model into one object |
+| `tune` | hyperparameter grid search / Bayesian optimisation |
+| `yardstick` | performance metrics |
+
+```r
+library(tidymodels)
+
+# 1. split
+split  <- initial_split(data, prop = 0.8)
+train  <- training(split)
+test   <- testing(split)
+
+# 2. recipe: feature engineering
+rec <- recipe(y ~ x, data = train) |>
+  step_poly(x, degree = tune())       # degree is a tuning parameter
+
+# 3. model spec (engine can be swapped to "glmnet", "ranger", …)
+spec <- linear_reg() |> set_engine("lm")
+
+# 4. workflow
+wf <- workflow() |> add_recipe(rec) |> add_model(spec)
+
+# 5. cross-validate over a grid of degrees
+folds   <- vfold_cv(train, v = 10)
+results <- tune_grid(wf, folds, grid = tibble(degree = 1:10),
+                     metrics = metric_set(rmse))
+show_best(results, metric = "rmse")
+```
+
+**Pros**
+- Consistent, pipe-friendly API across all steps.
+- Swapping models (lm → random forest → xgboost) requires changing one line.
+- Excellent documentation and book: *Tidy Modeling with R* (free online).
+- Actively maintained with frequent releases.
+
+**Cons**
+- More verbose than a quick `lm()` call for simple tasks.
+- The `tune()` / `workflow()` indirection has a learning curve.
+- Parallel back-ends require explicit setup (`doParallel`, `future`).
+
+---
+
+### caret
+
+**Maintainer:** Max Kuhn (now at Posit, focused on tidymodels) — in maintenance mode.
+
+`caret` (**C**lassification **A**nd **Re**gression **T**raining) was the go-to unified ML
+interface in R for over a decade. It wraps 238+ models under a single `train()` call.
+
+```r
+library(caret)
+
+ctrl  <- trainControl(method = "cv", number = 10)  # 10-fold CV settings
+model <- train(y ~ poly(x, 3, raw = TRUE), data = train,
+               method = "lm", trControl = ctrl)     # train() wraps 238+ model types under one interface
+model$results
+```
+
+**Pros**
+- Massive model catalogue; `names(getModelInfo())` lists all 238.
+- Enormous amount of tutorials and Stack Overflow answers.
+- Still works perfectly for classical workflows.
+
+**Cons**
+- No longer actively developed — bug fixes only.
+- Inconsistent internals accumulated over 15 years.
+- Pre-processing is less flexible than `recipes`.
+- Prefer `tidymodels` for new projects.
+
+---
+
+### mlr3
+
+**Maintainer:** Bernd Bischl et al. — actively developed.
+
+`mlr3` is a modular, R6-based framework. It is more explicit and composable than tidymodels
+but uses an object-oriented style that feels less native to R users accustomed to
+functional/tidy patterns.
+
+```r
+library(mlr3)
+library(mlr3learners)
+
+task    <- as_task_regr(train, target = "y")  # define the regression task
+learner <- lrn("regr.lm")                     # select a learner (linear regression)
+resampl <- rsmp("cv", folds = 10)             # 10-fold cross-validation scheme
+
+rr <- resample(task, learner, resampl)        # run resampling
+rr$aggregate(msr("regr.mse"))                 # aggregate: mean MSE across folds
+```
+
+**Pros**
+- Highly modular — every piece (task, learner, resampling, measure) is a first-class object.
+- Strong support for pipelines, ensembles, and nested resampling out of the box.
+- Active research community, especially in Europe.
+
+**Cons**
+- R6 OOP style is unfamiliar to many R users.
+- Steeper initial learning curve than tidymodels.
+- Smaller community than tidymodels in the English-speaking world.
+
+---
+
+## Python
+
+### scikit-learn ⭐ recommended
+
+**Maintainer:** community / INRIA — actively developed.
+
+`scikit-learn` is the reference library for classical ML in Python. It provides a consistent
+`fit` / `predict` / `transform` API across all algorithms, and nearly every other Python ML
+tool integrates with it.
+
+```python
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import GridSearchCV, KFold
+
+# pipeline: feature engineering + model in one object
+pipe = Pipeline([
+    ("poly", PolynomialFeatures(include_bias=False)),
+    ("lr",   LinearRegression())
+])
+
+# grid search over degrees
+param_grid = {"poly__degree": range(1, 11)}
+cv         = KFold(n_splits=10, shuffle=True, random_state=42)
+grid       = GridSearchCV(pipe, param_grid, cv=cv, scoring="neg_mean_squared_error")
+grid.fit(X_train, y_train)
+
+print(f"Best degree: {grid.best_params_['poly__degree']}")
+```
+
+**Pros**
+- The most consistent API in ML: every model has `.fit()`, `.predict()`, `.score()`.
+- Excellent documentation with worked examples for every estimator.
+- Integrates with numpy, pandas, matplotlib out of the box.
+- `Pipeline` prevents data leakage in cross-validation.
+
+**Cons**
+- Not designed for deep learning.
+- GPU support is absent or experimental.
+- Large datasets may require switching to Dask or Spark equivalents.
+
+---
+
+### XGBoost / LightGBM / CatBoost
+
+**Maintainers:** DMLC (XGBoost), Microsoft (LightGBM), Yandex (CatBoost) — all active.
+
+Gradient boosting libraries. On tabular data these often outperform both linear models and
+random forests with minimal tuning. All expose a scikit-learn-compatible API.
+
+```python
+from lightgbm import LGBMRegressor
+from sklearn.model_selection import cross_val_score
+
+model  = LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31)  # key tree hyperparameters
+scores = cross_val_score(model, X_train, y_train, cv=10,
+                         scoring="neg_mean_squared_error")  # sklearn returns negated MSE; negate again to get MSE
+```
+
+**Pros**
+- State-of-the-art accuracy on most tabular benchmarks.
+- Fast training; LightGBM and CatBoost handle large datasets well.
+- CatBoost handles categorical features natively.
+
+**Cons**
+- Many hyperparameters to tune.
+- Models are harder to interpret than linear regression.
+- Overkill for small, low-noise datasets.
+
+---
+
+### PyTorch
+
+**Maintainer:** Meta AI — actively developed, dominant in research.
+
+The standard framework for building and training neural networks.
+Flexible dynamic computation graph; every major research paper ships PyTorch code.
+
+```python
+import torch
+import torch.nn as nn
+
+class MLP(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(1, 64), nn.ReLU(),    # hidden layer 1: 1 input → 64 units
+            nn.Linear(64, 64), nn.ReLU(),   # hidden layer 2: 64 → 64
+            nn.Linear(64, 1)                # output layer: 64 → 1 (no activation for regression)
+        )
+    def forward(self, x):
+        return self.net(x)
+
+model     = MLP()
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)  # Adam: adaptive learning rate per parameter
+loss_fn   = nn.MSELoss()
+```
+
+**Pros**
+- Maximum flexibility: define any architecture.
+- Huge ecosystem (HuggingFace, Lightning, torchvision, …).
+- Dominant in academic research — most papers release PyTorch code.
+
+**Cons**
+- Verbose for simple tasks (scikit-learn is faster to prototype with).
+- Requires explicit data loaders, training loops, device management.
+- Overkill for tabular / classical ML problems.
+
+---
+
+### TensorFlow / Keras
+
+**Maintainer:** Google — active but PyTorch has overtaken it in research.
+
+Keras is the high-level API on top of TensorFlow, designed for production deployment and
+ease of use. Still widely used in industry.
+
+```python
+from tensorflow import keras
+
+model = keras.Sequential([
+    keras.layers.Dense(64, activation="relu", input_shape=(1,)),  # hidden layer 1
+    keras.layers.Dense(64, activation="relu"),                     # hidden layer 2
+    keras.layers.Dense(1)                                          # output layer (no activation for regression)
+])
+model.compile(optimizer="adam", loss="mse")
+model.fit(X_train, y_train, epochs=100, validation_split=0.2)  # 20% of training data used as a validation set each epoch
+```
+
+**Pros**
+- `model.fit()` hides the training loop — fast to prototype.
+- Strong deployment tooling (TF Serving, TensorFlow Lite, TF.js).
+- Good integration with Google Cloud / TPUs.
+
+**Cons**
+- PyTorch has largely replaced it in research.
+- API has changed substantially across versions (TF 1 → TF 2 → Keras 3).
+- Debugging can be harder than PyTorch's eager mode.
+
+---
+
+### statsmodels
+
+**Maintainer:** community — active but slower-moving than scikit-learn.
+
+Statistical modelling library with an R-like formula interface. Focuses on inference
+(p-values, confidence intervals) rather than prediction.
+
+```python
+import statsmodels.formula.api as smf
+
+model  = smf.ols("y ~ np.sin(x) + x", data=df).fit()  # R-style formula; fits by OLS
+print(model.summary())   # coefficient table, R², F-test, confidence intervals, …
+```
+
+**Pros**
+- Rich statistical output: CIs, p-values, diagnostic tests.
+- Formula interface familiar to R users.
+- Good for generalised linear models, time series (ARIMA), mixed effects.
+
+**Cons**
+- Not a general ML toolkit — limited model selection, no pipelines.
+- Slower development pace than scikit-learn.
+
+---
+
+## Summary
+
+| Framework | Language | Best for | Actively maintained |
+|---|---|---|---|
+| **tidymodels** | R | Full ML workflow, classical models | ✅ |
+| caret | R | Legacy projects, model catalogue | ⚠️ maintenance only |
+| mlr3 | R | Research, nested resampling | ✅ |
+| **scikit-learn** | Python | Classical ML, prototyping | ✅ |
+| XGBoost / LightGBM | Python | Tabular data competitions | ✅ |
+| **PyTorch** | Python | Deep learning, research | ✅ |
+| TensorFlow / Keras | Python | Deep learning, production | ✅ |
+| statsmodels | Python | Statistical inference | ✅ |
+
+For the problems covered in this course (regression, cross-validation, model selection on
+tabular data): **tidymodels** in R and **scikit-learn** in Python are the natural choices.

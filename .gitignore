@@ -4,3 +4,9 @@
 *_files/
 *_cache/
 .quarto/
+_site/
+*.html
+.claude/
+*.Rproj
+CLAUDE.md
+CALUDE.md

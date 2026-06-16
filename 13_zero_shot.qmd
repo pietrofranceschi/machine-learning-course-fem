@@ -12,6 +12,7 @@ execute:
 
 ```{r}
 #| label: setup
+# Load shared utilities, colour constants, and course_data
 source("R/course_utils.R")
 ```
 
@@ -21,6 +22,10 @@ We can use it as-is (zero-shot), adapt it with a little labelled data (few-shot)
 or retrain the final layers (fine-tuning).
 
 ```{r}
+# Conceptual diagram built from plotly shapes and annotations — no data, axes hidden.
+# Left box: pretrained model; right box: your task.
+# Upper arrow: zero-shot / few-shot (use the model as-is).
+# Lower arrow: fine-tuning (adapt with a small labelled dataset).
 plot_ly() |>
   layout(
     title = "From pretrained model to your task",
@@ -29,15 +34,15 @@ plot_ly() |>
     yaxis = list(range = c(0, 8),  showgrid = FALSE, zeroline = FALSE,
                  showticklabels = FALSE, title = ""),
     shapes = list(
-      list(type = "rect", x0 = 0.5, x1 = 3.5, y0 = 3, y1 = 5,
+      list(type = "rect", x0 = 0.5, x1 = 3.5, y0 = 3, y1 = 5,   # pretrained model box
            fillcolor = COL_DATA, opacity = 0.2,
            line = list(color = COL_DATA, width = 2)),
-      list(type = "rect", x0 = 6.5, x1 = 9.5, y0 = 3, y1 = 5,
+      list(type = "rect", x0 = 6.5, x1 = 9.5, y0 = 3, y1 = 5,   # your task box
            fillcolor = COL_FIT, opacity = 0.2,
            line = list(color = COL_FIT, width = 2)),
-      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 5.5, y1 = 5.5,
+      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 5.5, y1 = 5.5,  # zero-shot path (upper)
            line = list(color = COL_TRUTH, width = 2)),
-      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 2.5, y1 = 2.5,
+      list(type = "line", x0 = 3.5, x1 = 6.5, y0 = 2.5, y1 = 2.5,  # fine-tuning path (lower)
            line = list(color = COL_ERROR, width = 2))
     ),
     annotations = list(
@@ -49,10 +54,10 @@ plot_ly() |>
            showarrow = FALSE, font = list(size = 11, color = COL_TRUTH)),
       list(x = 5,   y = 1.9, text = "Fine-tuning<br>(small labelled dataset)",
            showarrow = FALSE, font = list(size = 11, color = COL_ERROR)),
-      list(x = 6.5, y = 5.5, text = "",
+      list(x = 6.5, y = 5.5, text = "",   # arrowhead at the right end of the upper path
            showarrow = TRUE, arrowhead = 2, arrowcolor = COL_TRUTH,
            ax = -60, ay = 0),
-      list(x = 6.5, y = 2.5, text = "",
+      list(x = 6.5, y = 2.5, text = "",   # arrowhead at the right end of the lower path
            showarrow = TRUE, arrowhead = 2, arrowcolor = COL_ERROR,
            ax = -60, ay = 0)
     )

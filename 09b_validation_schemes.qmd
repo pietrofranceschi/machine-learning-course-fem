@@ -1,0 +1,130 @@
+---
+title: "09b — Validation Schemes Compared"
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    toc: false
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+# Load shared utilities, colour constants, and course_data
+source("R/course_utils.R")
+```
+
+Different validation schemes estimate generalisation error with different **bias** and **variance**.
+
+| Scheme | Bias | Variance | Cost |
+|---|---|---|---|
+| Hold-out | moderate | **high** | lowest |
+| 5-fold CV | low | medium | moderate |
+| 10-fold CV | lower | medium | moderate |
+| LOOCV | ~zero | can be high | high (cheap only for linear models) |
+| Repeated 5-fold | low | **lowest** | highest |
+
+We fix a degree-3 polynomial (close to the truth) and repeat each scheme 200 times to expose
+their sampling variability. The dashed green line is the **true** generalisation error computed
+on a large held-out set; the dotted orange line is the single **LOOCV** estimate (deterministic —
+no randomness, so no distribution to show).
+
+```{r}
+set.seed(42)
+n_reps <- 200   # independent repetitions per scheme to reveal sampling variability
+d      <- 3     # polynomial degree (close to the truth, isolates estimation variance)
+
+# Approximate the true generalisation error with 50 000 fresh samples from the same DGP
+truth_data <- tibble(
+  x = runif(50000, 0, 2 * pi),
+  y = sin(x) + rnorm(50000, 0, 0.3)
+)
+m_full   <- lm(y ~ poly(x, d, raw = TRUE), data = course_data)
+true_mse <- mean((truth_data$y - predict(m_full, newdata = truth_data))^2)
+
+# Helper: randomly assign rows to k folds, fit on k-1 folds, evaluate on the held-out fold
+kfold_mse <- function(k) {
+  folds <- sample(rep(seq_len(k), length.out = nrow(course_data)))
+  mean(map_dbl(seq_len(k), function(f) {
+    tr <- course_data[folds != f, ]
+    vl <- course_data[folds == f, ]
+    m  <- lm(y ~ poly(x, d, raw = TRUE), data = tr)
+    mean((vl$y - predict(m, newdata = vl))^2)
+  }))
+}
+
+# Hold-out (80/20): one random split — high variance because only 20% used for evaluation
+ho <- map_dbl(seq_len(n_reps), function(i) {
+  idx   <- sample(nrow(course_data), floor(0.8 * nrow(course_data)))
+  train <- course_data[idx, ]
+  val   <- course_data[-idx, ]
+  m     <- lm(y ~ poly(x, d, raw = TRUE), data = train)
+  mean((val$y - predict(m, newdata = val))^2)
+})
+
+cv5  <- map_dbl(seq_len(n_reps), function(i) kfold_mse(5))   # 5-fold CV, 200 random fold assignments
+cv10 <- map_dbl(seq_len(n_reps), function(i) kfold_mse(10))  # 10-fold CV, 200 random fold assignments
+
+# LOOCV — leave one observation out at a time; deterministic, so a single value suffices
+loocv <- mean(map_dbl(seq_len(nrow(course_data)), function(i) {
+  m <- lm(y ~ poly(x, d, raw = TRUE), data = course_data[-i, ])
+  (course_data$y[i] - predict(m, newdata = course_data[i, ]))^2
+}))
+
+# Repeated 5-fold: average 10 independent 5-fold runs per estimate — reduces fold-assignment noise
+rep5 <- map_dbl(seq_len(n_reps), function(i) {
+  mean(map_dbl(seq_len(10), function(r) kfold_mse(5)))
+})
+
+# Stack all estimates; fix factor order so schemes appear left-to-right by complexity
+results <- bind_rows(
+  tibble(scheme = "Hold-out",        mse = ho),
+  tibble(scheme = "5-fold CV",       mse = cv5),
+  tibble(scheme = "10-fold CV",      mse = cv10),
+  tibble(scheme = "Repeated 5-fold", mse = rep5)
+) |>
+  mutate(scheme = factor(scheme,
+                         levels = c("Hold-out", "5-fold CV",
+                                    "10-fold CV", "Repeated 5-fold")))
+
+# Violin shows the full distribution; boxplot shows median and IQR.
+# Wider violin = more variable estimate. Both reference lines are the target.
+ggplot(results, aes(x = scheme, y = mse, fill = scheme)) +
+  geom_violin(alpha = 0.35, colour = NA) +
+  geom_boxplot(width = 0.15, outlier.size = 1.2, alpha = 0.9) +
+  geom_hline(yintercept = true_mse,
+             colour = COL_TRUTH, linetype = "dashed", linewidth = 0.9) +
+  geom_hline(yintercept = loocv,
+             colour = COL_ERROR, linetype = "dotted", linewidth = 0.9) +
+  annotate("text", x = 0.6, y = true_mse,
+           label = "True MSE", hjust = 0, vjust = -0.5,
+           colour = COL_TRUTH, size = 3.5) +
+  annotate("text", x = 0.6, y = loocv,
+           label = "LOOCV", hjust = 0, vjust = 1.5,
+           colour = COL_ERROR, size = 3.5) +
+  scale_fill_brewer(palette = "Set2") +
+  theme_course() +
+  theme(legend.position = "none") +
+  labs(
+    title = "Sampling variability of validation schemes (degree 3, n = 200 runs)",
+    x     = NULL,
+    y     = "MSE estimate"
+  )
+```
+
+**Take-aways:**
+
+- **Hold-out** has the widest spread — the estimate swings heavily with each random split.
+  Acceptable only for large datasets where 20 % held out is still a big sample.
+- **5-fold and 10-fold CV** are much more stable and nearly unbiased. 10-fold uses more
+  training data per fold, so it is slightly less biased but marginally slower.
+- **LOOCV** produces a single, almost unbiased estimate. For linear models it is free
+  (the hat-matrix shortcut avoids refitting), but it can be noisy on non-smooth problems
+  and is expensive for non-linear models.
+- **Repeated 5-fold** (here: 10 repeats) delivers the tightest distribution by averaging
+  out the randomness of the fold assignment. It is the recommended default for small samples.
+
+**Practical recommendation:** use **10-fold CV** as the default; switch to **repeated 5-fold**
+(or repeated 10-fold) when *n* is small and you can afford the extra computation.
